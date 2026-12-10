@@ -1,3 +1,5 @@
+![Logo](docs/logo.png)
+
 # WMP → SMTC Bridge
 
 🇬🇧 English · [🇵🇱 Polski](README.pl.md)
