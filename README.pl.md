@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="600"></p>
+
 # WMP → SMTC Bridge
 
 [🇬🇧 English](README.md) · 🇵🇱 Polski
