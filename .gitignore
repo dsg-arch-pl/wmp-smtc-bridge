@@ -1,4 +1,11 @@
 __pycache__/
 *.pyc
 *.log
+*.log.old
 _covers/
+build/
+dist/
+*.spec
+self-test.txt
+uia_dump.txt
+error.log

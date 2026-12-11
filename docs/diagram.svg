@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" width="1440" height="760" role="img" aria-labelledby="t d"><title id="t">WMP → SMTC Bridge</title><desc id="d">Legacy Windows Media Player in the modern Windows media controls</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1020"/><stop offset="1" stop-color="#101b36"/></linearGradient>
+<linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14203d"/><stop offset="1" stop-color="#0f182f"/></linearGradient>
+<linearGradient id="wmpbox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7fe0"/><stop offset="1" stop-color="#173d7a"/></linearGradient>
+<radialGradient id="wmpball" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffc766"/><stop offset="1" stop-color="#f07a10"/></radialGradient>
+<linearGradient id="cover" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+<marker id="ab" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4da3ff"/></marker>
+<marker id="ao" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff9f2e"/></marker>
+</defs>
+<rect width="1440" height="760" fill="url(#bg)"/>
+<text x="720.0" y="72" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="46" font-weight="800" fill="#f2f5fb" text-anchor="middle">WMP → SMTC Bridge</text>
+<text x="720.0" y="110" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="22" font-weight="400" fill="#9fb0d0" text-anchor="middle">Legacy Windows Media Player in the modern Windows media controls</text>
+<rect x="40" y="150" width="340" height="490" rx="18" fill="url(#card)" stroke="#2a3b66" stroke-width="1.5"/>
+<text x="210.0" y="194" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="25" font-weight="700" fill="#f2f5fb" text-anchor="middle">Windows Media Player</text>
+<text x="210.0" y="220" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">wmplayer.exe (legacy)</text>
+<line x1="64" y1="242" x2="356" y2="242" stroke="#2a3b66" stroke-width="1.5"/>
+<rect x="148.0" y="270" width="124" height="124" rx="26" fill="url(#wmpbox)" stroke="#5aa2f0" stroke-width="2"/>
+<circle cx="210.0" cy="332" r="46" fill="url(#wmpball)"/>
+<path d="M196.0 308 L236.0 332 L196.0 356 Z" fill="#fff"/>
+<text letter-spacing="1.6" x="70" y="444" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="700" fill="#4da3ff" text-anchor="start">WHAT THE BRIDGE READS</text>
+<circle cx="75" cy="477" r="4.5" fill="#4da3ff"/>
+<text x="92" y="482" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="16"><tspan fill="#9fb0d0">seek slider</tspan><tspan fill="#4da3ff" font-weight="700">  →  </tspan><tspan fill="#f2f5fb" font-weight="600">position</tspan></text>
+<circle cx="75" cy="519" r="4.5" fill="#4da3ff"/>
+<text x="92" y="524" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="16"><tspan fill="#9fb0d0">transport buttons</tspan><tspan fill="#4da3ff" font-weight="700">  →  </tspan><tspan fill="#f2f5fb" font-weight="600">play / pause</tspan></text>
+<circle cx="75" cy="561" r="4.5" fill="#4da3ff"/>
+<text x="92" y="566" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="16"><tspan fill="#9fb0d0">now-playing text</tspan><tspan fill="#4da3ff" font-weight="700">  →  </tspan><tspan fill="#f2f5fb" font-weight="600">title</tspan></text>
+<circle cx="75" cy="603" r="4.5" fill="#4da3ff"/>
+<text x="92" y="608" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="16"><tspan fill="#9fb0d0">open files</tspan><tspan fill="#4da3ff" font-weight="700">  →  </tspan><tspan fill="#f2f5fb" font-weight="600">candidates</tspan></text>
+<rect x="550" y="150" width="340" height="490" rx="18" fill="url(#card)" stroke="#2a3b66" stroke-width="1.5"/>
+<text x="720.0" y="194" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="25" font-weight="700" fill="#f2f5fb" text-anchor="middle">WMP → SMTC Bridge</text>
+<text x="720.0" y="220" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">wmp-smtc-bridge.exe</text>
+<line x1="574" y1="242" x2="866" y2="242" stroke="#2a3b66" stroke-width="1.5"/>
+<circle cx="594" cy="288" r="16" fill="#4da3ff" fill-opacity="0.18" stroke="#4da3ff" stroke-width="2"/>
+<text x="594" y="294" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="700" fill="#4da3ff" text-anchor="middle">1</text>
+<text x="624" y="286" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="18.5" font-weight="700" fill="#f2f5fb" text-anchor="start">Identify the playing file</text>
+<text x="624" y="309" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">open files + title shown by WMP</text>
+<circle cx="594" cy="368" r="16" fill="#4da3ff" fill-opacity="0.18" stroke="#4da3ff" stroke-width="2"/>
+<text x="594" y="374" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="700" fill="#4da3ff" text-anchor="middle">2</text>
+<text x="624" y="366" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="18.5" font-weight="700" fill="#f2f5fb" text-anchor="start">Read tags and cover art</text>
+<text x="624" y="389" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">mutagen: title, artist, album, length</text>
+<circle cx="594" cy="448" r="16" fill="#4da3ff" fill-opacity="0.18" stroke="#4da3ff" stroke-width="2"/>
+<text x="594" y="454" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="700" fill="#4da3ff" text-anchor="middle">3</text>
+<text x="624" y="446" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="18.5" font-weight="700" fill="#f2f5fb" text-anchor="start">Follow position and state</text>
+<text x="624" y="469" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">UI Automation, every second</text>
+<circle cx="594" cy="528" r="16" fill="#4da3ff" fill-opacity="0.18" stroke="#4da3ff" stroke-width="2"/>
+<text x="594" y="534" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="700" fill="#4da3ff" text-anchor="middle">4</text>
+<text x="624" y="526" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="18.5" font-weight="700" fill="#f2f5fb" text-anchor="start">Publish an SMTC session</text>
+<text x="624" y="549" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">shown as “Windows Media Player”</text>
+<rect x="574" y="584" width="292" height="36" rx="18" fill="#ff9f2e" fill-opacity="0.14" stroke="#ff9f2e" stroke-width="1.5"/>
+<text x="720.0" y="607.5" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="600" fill="#ffd9a3" text-anchor="middle">watcher: runs together with WMP</text>
+<rect x="1060" y="150" width="340" height="490" rx="18" fill="url(#card)" stroke="#2a3b66" stroke-width="1.5"/>
+<text x="1230.0" y="194" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="25" font-weight="700" fill="#f2f5fb" text-anchor="middle">Windows 11</text>
+<text x="1230.0" y="220" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">media flyout · lock screen · SMTC apps</text>
+<line x1="1084" y1="242" x2="1376" y2="242" stroke="#2a3b66" stroke-width="1.5"/>
+<rect x="1082" y="262" width="296" height="292" rx="14" fill="#0b1224" stroke="#2f4373" stroke-width="1.5"/>
+<circle cx="1106" cy="289" r="8" fill="url(#wmpball)"/>
+<text x="1122" y="294" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="400" fill="#9fb0d0" text-anchor="start">Windows Media Player</text>
+<rect x="1098" y="314" width="84" height="84" rx="10" fill="url(#cover)"/>
+<g fill="#fff" fill-opacity="0.92"><circle cx="1134" cy="376" r="8"/><rect x="1140" y="340" width="4" height="36"/><path d="M1140 340 q18 4 14 22 q-2 -12 -14 -12z"/></g>
+<text x="1196" y="348" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="700" fill="#f2f5fb" text-anchor="start">Track title</text>
+<text x="1196" y="372" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="400" fill="#9fb0d0" text-anchor="start">Artist · Album</text>
+<line x1="1098" y1="438" x2="1362" y2="438" stroke="#34466f" stroke-width="6" stroke-linecap="round"/>
+<line x1="1098" y1="438" x2="1204" y2="438" stroke="#4da3ff" stroke-width="6" stroke-linecap="round"/>
+<circle cx="1204" cy="438" r="8.5" fill="#fff"/>
+<text x="1098" y="468" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="400" fill="#9fb0d0" text-anchor="start">1:12</text>
+<text x="1362" y="468" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="400" fill="#9fb0d0" text-anchor="end">3:05</text>
+<g fill="#fff"><rect x="1158" y="502" width="3.5" height="20"/><path d="M1182 502 L1162 512 L1182 522Z"/><rect x="1298.5" y="502" width="3.5" height="20"/><path d="M1278 502 L1298 512 L1278 522Z"/></g>
+<circle cx="1230" cy="512" r="21" fill="#fff"/><path d="M1224 502 L1241 512 L1224 522Z" fill="#0b1224"/>
+<text x="1230.0" y="602" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="15" font-weight="400" fill="#9fb0d0" text-anchor="middle">Any app that reads SMTC</text>
+<text x="1230.0" y="622" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="15" font-weight="400" fill="#9fb0d0" text-anchor="middle">now sees real data</text>
+<path d="M394 300 L536 300" stroke="#4da3ff" stroke-width="4" stroke-linecap="round" marker-end="url(#ab)" fill="none"/>
+<text x="465.0" y="260" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#f2f5fb" text-anchor="middle">UI Automation</text>
+<text x="465.0" y="279" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">+ open files</text>
+<path d="M904 300 L1046 300" stroke="#4da3ff" stroke-width="4" stroke-linecap="round" marker-end="url(#ab)" fill="none"/>
+<text x="975.0" y="260" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#f2f5fb" text-anchor="middle">SMTC session:</text>
+<text x="975.0" y="279" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">title, cover, progress</text>
+<path d="M1046 450 L904 450" stroke="#ff9f2e" stroke-width="4" stroke-linecap="round" marker-end="url(#ao)" fill="none"/>
+<text x="975.0" y="478" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#f2f5fb" text-anchor="middle">play · pause · next</text>
+<text x="975.0" y="497" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">previous · seek</text>
+<path d="M536 450 L394 450" stroke="#ff9f2e" stroke-width="4" stroke-linecap="round" marker-end="url(#ao)" fill="none"/>
+<text x="465.0" y="478" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="600" fill="#f2f5fb" text-anchor="middle">WM_APPCOMMAND</text>
+<text x="465.0" y="497" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">+ click on seek bar</text>
+<path d="M470.0 686 L510.0 686" stroke="#4da3ff" stroke-width="4" stroke-linecap="round" marker-end="url(#ab)"/>
+<text x="524.0" y="691" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="15" font-weight="400" fill="#9fb0d0" text-anchor="start">data (read)</text>
+<path d="M750.0 686 L790.0 686" stroke="#ff9f2e" stroke-width="4" stroke-linecap="round" marker-end="url(#ao)"/>
+<text x="804.0" y="691" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="15" font-weight="400" fill="#9fb0d0" text-anchor="start">commands (control)</text>
+<text x="720.0" y="730" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="15.5" font-weight="400" fill="#9fb0d0" text-anchor="middle">A background watcher starts the bridge when WMP opens and stops it when WMP closes.</text>
+</svg>

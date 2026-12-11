@@ -12,6 +12,7 @@ import asyncio
 import ctypes
 import hashlib
 import importlib.metadata
+import json
 import subprocess
 import sys
 import threading
@@ -20,13 +21,16 @@ from ctypes import wintypes
 from datetime import timedelta
 from pathlib import Path
 
+from wmp_common import (
+    APP_DISPLAY_NAME, APP_ID, DATA_DIR, FROZEN, __version__, ensure_std_streams, register_app_id,
+)
+
 # --- Configuration ---
-__version__ = "1.0.0"
-AUTO_INSTALL = True
+AUTO_INSTALL = not FROZEN  # the packaged exe already bundles all dependencies
 POLL_INTERVAL = 1.0
-APP_ID = "WindowsMediaPlayer"  # source name shown in media UIs (an AppUserModelID must not contain spaces)
 NO_TRACK_TITLE = "No track"  # title shown while no track is identified
-COVER_DIR = Path(__file__).parent / "_covers"
+TRY_SET_VALUE = False  # WMP rejects SetValue on its seek slider; keep off unless your build allows it
+COVER_DIR = DATA_DIR / "_covers"  # APP_ID / APP_DISPLAY_NAME live in wmp_common.py
 AUDIO_EXTS = {".mp3", ".flac", ".m4a", ".mp4", ".wma", ".ogg", ".opus", ".wav", ".aac"}
 COVER_NAMES = ("cover.jpg", "folder.jpg", "album.jpg", "front.jpg", "cover.png", "folder.png")
 
@@ -35,6 +39,30 @@ SEEK_NAMES = ("Szukaj", "Seek")
 POS_NAMES = ("Pozycja bieżąca", "Current position")
 PAUSE_NAMES = {"wstrzymaj", "pause"}   # button shown while WMP is PLAYING
 PLAY_NAMES = {"odtwórz", "play"}       # button shown while WMP is paused
+
+
+def _load_user_config() -> None:
+    """Optional overrides from <DATA_DIR>/config.json (mainly for the packaged exe)."""
+    global SEEK_NAMES, POS_NAMES, PAUSE_NAMES, PLAY_NAMES, NO_TRACK_TITLE
+    path = DATA_DIR / "config.json"
+    if not path.exists():
+        return
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+        if "seek_names" in cfg:
+            SEEK_NAMES = tuple(str(x) for x in cfg["seek_names"])
+        if "pos_names" in cfg:
+            POS_NAMES = tuple(str(x) for x in cfg["pos_names"])
+        if "pause_names" in cfg:
+            PAUSE_NAMES = {str(x).lower() for x in cfg["pause_names"]}
+        if "play_names" in cfg:
+            PLAY_NAMES = {str(x).lower() for x in cfg["play_names"]}
+        if "no_track_title" in cfg:
+            NO_TRACK_TITLE = str(cfg["no_track_title"])
+        print(f"Loaded settings from {path}")
+    except (OSError, ValueError, TypeError) as e:
+        print(f"Ignoring {path}: {e}")
+
 
 REQUIRED = {
     "winrt-runtime": "winrt.runtime",
@@ -64,7 +92,8 @@ def ensure_packages() -> None:
         subprocess.check_call([sys.executable, "-m", "pip", "install", *missing])
 
 
-ensure_packages()
+if not FROZEN:
+    ensure_packages()
 
 # NOTE: uiautomation is NOT imported here but inside the WmpUi thread,
 # because comtypes initializes COM in the importing thread and would clash with winrt.
@@ -120,18 +149,19 @@ class WmpUi:
             self._pending_seek = max(0.0, float(seconds))
 
     def _do_seek(self, auto, seek, target: float) -> None:
-        # 1) try the slider's value pattern
-        try:
-            seek.GetValuePattern().SetValue(f"{target:.3f}".replace(".", ","))
-            time.sleep(0.4)
-            now = parse_seconds(seek.GetValuePattern().Value)
-            if abs(now - target) <= 3:
-                print(f"Seeked WMP to {int(target)}s (SetValue)")
-                return
-            print(f"SetValue had no effect (position {now:.0f}s, target {target:.0f}s)")
-        except Exception as e:  # noqa: BLE001
-            print("SetValue failed:", e)
-        # 2) fallback: click the seek bar at the right spot (moves the mouse pointer)
+        # 1) optional: the slider's value pattern (off by default, WMP rejects it)
+        if TRY_SET_VALUE:
+            try:
+                seek.GetValuePattern().SetValue(f"{target:.3f}".replace(".", ","))
+                time.sleep(0.4)
+                now = parse_seconds(seek.GetValuePattern().Value)
+                if abs(now - target) <= 3:
+                    print(f"Seeked WMP to {int(target)}s (SetValue)")
+                    return
+                print(f"SetValue had no effect (position {now:.0f}s, target {target:.0f}s)")
+            except Exception as e:  # noqa: BLE001
+                print("SetValue failed:", e)
+        # 2) click the seek bar at the right spot (moves the mouse pointer)
         dur = self.duration
         if dur <= 0:
             print("Cannot seek: unknown track duration")
@@ -520,10 +550,17 @@ def update_timeline(smtc, pos: float, dur: float) -> None:
 
 # ---------------------------------------------------------------- Main loop
 async def main() -> None:
+    print(f"WMP -> SMTC bridge v{__version__} started. Press Ctrl+C to stop.")
+    _load_user_config()
     ui = WmpUi()
 
-    # must be set BEFORE the MediaPlayer is created
+    # Both must happen BEFORE the MediaPlayer is created: the explicit AppUserModelID
+    # and its registered display name (otherwise Windows 11 shows "Unknown app").
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    if register_app_id(APP_ID, APP_DISPLAY_NAME):
+        print(f"Media source name: {APP_DISPLAY_NAME}")
+    else:
+        print("Could not register the media source name in the registry")
 
     manager = await SessionManager.request_async()
 
@@ -561,7 +598,6 @@ async def main() -> None:
     pending_n = 0
     last_tick = time.monotonic()
 
-    print(f"WMP -> SMTC bridge v{__version__} started. Press Ctrl+C to stop.")
 
     while True:
         now = time.monotonic()
@@ -650,8 +686,29 @@ async def main() -> None:
         await asyncio.sleep(POLL_INTERVAL)
 
 
-if __name__ == "__main__":
+_k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_k32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+_k32.CreateMutexW.restype = wintypes.HANDLE
+_mutex = None  # keep the handle so the mutex lives until the process exits
+
+
+def single_instance() -> bool:
+    global _mutex
+    _mutex = _k32.CreateMutexW(None, False, "Local\\WMPSmtcBridgeMutex")
+    return ctypes.get_last_error() != 183  # ERROR_ALREADY_EXISTS
+
+
+def run() -> None:
+    """Entry point for `python wmp_smtc_bridge.py` and for `wmp-smtc-bridge.exe --bridge`."""
+    ensure_std_streams("bridge.log")
+    if not single_instance():
+        print("Another bridge instance is already running.")
+        return
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
         print("\nBridge stopped.")
+
+
+if __name__ == "__main__":
+    run()
