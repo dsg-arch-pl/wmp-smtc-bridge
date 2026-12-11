@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 - 2026-12-12
+
+### Added
+- **Classic Winamp support** (2.x / 5.x) through its documented message API: title, artist, album, cover art (tags of the playing file), play / pause / stopped state, exact position and length, previous / play-pause / next and exact seeking (`IPC_JUMPTOTIME`). No UI Automation, no mouse clicks. SMTC only: no taskbar thumbnail buttons and no Winamp plugin.
+- **One bridge process per player**, each with its own AppUserModelID and source name (`WindowsMediaPlayer`, `Winamp`). The watcher starts and stops them independently. `--bridge [wmp|winamp]`, `bridge-winamp.log`.
+- **Start menu shortcuts** (folder *WMP-SMTC Bridge*) carrying `System.AppUserModel.ID`, so Windows 11 shows the source name and icon instead of *Unknown app*. They open the real player (`--launch`), are created by install / repair / bridge start and removed by uninstall.
+- **Polish dialogs** when Windows is Polish (`language` in `config.json`: `auto` / `pl` / `en`). Logs stay English. "No track" title follows the language.
+- `config.json`: `language`, `players`, `source_names`, `start_menu_shortcuts`.
+- `tools/measure.py` (small window with exe size and memory of the running processes), `build_exe.py --report`.
+
+### Fixed
+- **WMP *Now Playing* view** (single-track view): the bridge no longer depends on the library view's `metadata` box. When it is missing, the visible texts of the window are used to identify the track. Details for other skins: `--dump-ui` in that view.
+
+### Changed
+- Smaller exe and less memory: unused standard-library parts are excluded, each player loads only its own driver (Winamp does not load `uiautomation`, `comtypes` or `psutil`), `importlib.metadata` is only loaded when running from source, cover cache names use `blake2b` instead of `md5`.
+- Code split into `wmp_smtc_bridge.py` (shared SMTC core), `wmp_player_wmp.py`, `wmp_player_winamp.py`, `wmp_media.py`, `wmp_shortcuts.py`.
+- README shows the "how it works" diagram at the top (now with Winamp).
+
+### Known issues
+- After updating from 1.1.0 run the exe once and choose *repair*.
+- The Start menu shortcut approach needs confirmation on all Windows 11 builds; please report if the flyout still says *Unknown app*.
+
 ## 1.1.0 - 2026-12-12
 
 ### Added

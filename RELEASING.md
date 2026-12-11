@@ -6,12 +6,12 @@
    build.bat
    dist\wmp-smtc-bridge.exe --self-test
    ```
-   Then double-click `dist\wmp-smtc-bridge.exe` and check: installs, WMP track appears in the Windows media flyout as *Windows Media Player*, seeking works, uninstall removes everything.
+   Then double-click `dist\wmp-smtc-bridge.exe` and check: installs, the WMP track (library view AND Now Playing view) and the Winamp track appear in the Windows media flyout under their own names, seeking works, uninstall removes the shortcuts in the Start menu folder *WMP-SMTC Bridge*.
 3. Commit and push to `main`.
 4. Tag and push the tag. This triggers *Build Windows exe*, which builds, self-tests and attaches `wmp-smtc-bridge.exe` and `SHA256SUMS.txt` to the GitHub release (it creates the release if it does not exist):
    ```bat
-   git tag v1.1.0
-   git push origin v1.1.0
+   git tag v1.2.0
+   git push origin v1.2.0
    ```
 5. Open the release on GitHub, paste the changelog section as the description, publish.
 

@@ -1,6 +1,6 @@
 """
-Starts the bridge in the background when Windows Media Player starts and stops it
-when WMP is closed. No console windows.
+Starts a bridge in the background when Windows Media Player or Winamp starts and stops
+it when that player is closed (one bridge process per player). No console windows.
 
 Script usage:
     python wmp_watcher.py              # run the watcher (console, for testing)
@@ -19,12 +19,14 @@ import traceback
 from ctypes import wintypes
 from pathlib import Path
 
-from wmp_common import DATA_DIR, FROZEN, ensure_std_streams, rotate_log, unregister_app_id
+from wmp_common import (
+    DATA_DIR, FROZEN, PLAYERS, bridge_log_name, enabled_players, ensure_std_streams,
+    find_player_exe, rotate_log, source_name, unregister_app_id,
+)
 
 NAME = "WMPBridgeWatcher"
 HERE = Path(__file__).resolve().parent
 BRIDGE_SCRIPT = HERE / "wmp_smtc_bridge.py"
-BRIDGE_LOG = DATA_DIR / "bridge.log"
 CHECK_INTERVAL = 2.0
 CREATE_NO_WINDOW = 0x08000000
 DETACHED_PROCESS = 0x00000008
@@ -47,10 +49,10 @@ def watcher_command() -> list[str]:
     return [pythonw(), str(Path(__file__).resolve())]
 
 
-def bridge_command() -> list[str]:
+def bridge_command(player: str) -> list[str]:
     if FROZEN:
-        return [sys.executable, "--bridge"]
-    return [pythonw(), "-u", str(BRIDGE_SCRIPT)]
+        return [sys.executable, "--bridge", player]
+    return [pythonw(), "-u", str(BRIDGE_SCRIPT), "--player", player]
 
 
 def _workdir() -> str:
@@ -72,6 +74,22 @@ def startup_shortcut() -> Path:
 
 def is_installed() -> bool:
     return startup_shortcut().exists()
+
+
+def install_source_shortcuts() -> list[str]:
+    """Start menu shortcuts that name the media sources in Windows 11. Returns the names."""
+    import wmp_shortcuts
+
+    names = []
+    for player in enabled_players():
+        exe = find_player_exe(player)
+        if player == "wmp" or exe:  # Winamp: only when it is installed
+            try:
+                wmp_shortcuts.create(player, exe)
+                names.append(source_name(player))
+            except Exception as e:  # noqa: BLE001
+                print(f"Could not create the {player} shortcut:", getattr(e, "stderr", b"") or e)
+    return names
 
 
 def install() -> Path:
@@ -97,7 +115,14 @@ def install() -> Path:
 
 
 def uninstall() -> bool:
-    unregister_app_id()  # remove the registered media source name
+    for meta in PLAYERS.values():
+        unregister_app_id(meta["app_id"])  # remove the registered media source names
+    try:
+        import wmp_shortcuts
+
+        wmp_shortcuts.remove_all()
+    except Exception:  # noqa: BLE001
+        pass
     lnk = startup_shortcut()
     if lnk.exists():
         lnk.unlink()
@@ -163,19 +188,20 @@ kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWS
 kernel32.CreateMutexW.restype = wintypes.HANDLE
 
 
-def process_running(exe_name: str) -> bool:
+def running_processes() -> set[str]:
+    """Lower-case names of all running executables (one snapshot, no psutil, no tasklist)."""
+    names: set[str] = set()
     snap = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
     if not snap or snap == wintypes.HANDLE(-1).value:
-        return False
+        return names
     try:
         entry = PROCESSENTRY32W()
         entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
         ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
         while ok:
-            if entry.szExeFile.lower() == exe_name:
-                return True
+            names.add(entry.szExeFile.lower())
             ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
-        return False
+        return names
     finally:
         kernel32.CloseHandle(snap)
 
@@ -194,13 +220,14 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 # ---------------------------------------------------------------- Bridge
-def start_bridge() -> subprocess.Popen:
-    rotate_log(BRIDGE_LOG)
-    log = open(BRIDGE_LOG, "a", encoding="utf-8", buffering=1)
+def start_bridge(player: str) -> subprocess.Popen:
+    log_path = DATA_DIR / bridge_log_name(player)
+    rotate_log(log_path)
+    log = open(log_path, "a", encoding="utf-8", buffering=1)
     try:
         log.write(f"\n--- start {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
         return subprocess.Popen(
-            bridge_command(), stdin=DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            bridge_command(player), stdin=DEVNULL, stdout=log, stderr=subprocess.STDOUT,
             cwd=_workdir(), env=_child_env(), creationflags=CREATE_NO_WINDOW,
         )
     finally:
@@ -208,7 +235,7 @@ def start_bridge() -> subprocess.Popen:
 
 
 def watch() -> None:
-    """Main loop: runs the bridge while wmplayer.exe is running."""
+    """Main loop: runs one bridge per supported player while that player is running."""
     rotate_log(DATA_DIR / "watcher.log")
     ensure_std_streams("watcher.log")
     if not FROZEN and not BRIDGE_SCRIPT.exists():
@@ -216,32 +243,40 @@ def watch() -> None:
     if not single_instance():
         sys.exit("The watcher is already running.")
 
-    proc: subprocess.Popen | None = None
-    print(f"[{time.strftime('%H:%M:%S')}] Watcher running. Waiting for Windows Media Player...")
+    players = enabled_players()
+    procs: dict[str, subprocess.Popen | None] = {p: None for p in players}
+    stamp = lambda: time.strftime("%H:%M:%S")  # noqa: E731
+    print(f"[{stamp()}] Watcher running. Waiting for: "
+          + ", ".join(PLAYERS[p]["name"] for p in players))
     try:
         while True:
             try:
-                running = process_running("wmplayer.exe")
-                alive = proc is not None and proc.poll() is None
-                if running and not alive:
-                    proc = start_bridge()
-                    print(f"[{time.strftime('%H:%M:%S')}] WMP started -> starting the bridge")
-                elif not running and alive:
-                    kill_tree(proc)
-                    proc = None
-                    print(f"[{time.strftime('%H:%M:%S')}] WMP closed -> bridge stopped")
-            except Exception:
+                running = running_processes()
+                for p in players:
+                    proc = procs[p]
+                    is_up = PLAYERS[p]["exe"] in running
+                    alive = proc is not None and proc.poll() is None
+                    if is_up and not alive:
+                        procs[p] = start_bridge(p)
+                        print(f"[{stamp()}] {PLAYERS[p]['name']} started -> starting its bridge")
+                    elif not is_up and alive:
+                        kill_tree(proc)
+                        procs[p] = None
+                        print(f"[{stamp()}] {PLAYERS[p]['name']} closed -> bridge stopped")
+            except Exception:  # noqa: BLE001
                 traceback.print_exc()
             time.sleep(CHECK_INTERVAL)
     except KeyboardInterrupt:
-        if proc and proc.poll() is None:
-            kill_tree(proc)
+        for proc in procs.values():
+            if proc and proc.poll() is None:
+                kill_tree(proc)
 
 
 def main(argv=None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     if "--install" in argv:
         print("Added to startup:", install())
+        print("Start menu sources:", ", ".join(install_source_shortcuts()) or "none")
     elif "--uninstall" in argv:
         print("Removed from startup." if uninstall() else "No startup entry found.")
     else:

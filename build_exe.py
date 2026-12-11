@@ -4,6 +4,7 @@ Builds dist/wmp-smtc-bridge.exe with PyInstaller. Run on Windows:
     python -m pip install -r requirements.txt pyinstaller
     python build_exe.py            # single exe (default)
     python build_exe.py --onedir   # folder build: starts faster, fewer antivirus false positives
+    python build_exe.py --report   # print the size of the result afterwards
 
 An optional assets/icon.ico is used as the exe icon.
 """
@@ -29,7 +30,16 @@ COLLECT_ALL = [
 ]
 COLLECT_SUBMODULES = ["mutagen"]  # one module per audio format, loaded dynamically
 # Imported lazily (inside functions), so PyInstaller's static analysis would miss them.
-HIDDEN = ["wmp_smtc_bridge", "wmp_watcher", "wmp_uia_dump", "psutil", "mutagen"]
+HIDDEN = ["wmp_smtc_bridge", "wmp_watcher", "wmp_uia_dump", "wmp_media", "wmp_shortcuts",
+          "wmp_player_wmp", "wmp_player_winamp", "psutil", "mutagen"]
+# Standard-library and package parts the program never uses (smaller exe, less RAM).
+# If a self-test fails after adding something here, remove it again.
+EXCLUDE = [
+    "tkinter", "_tkinter", "unittest", "pydoc", "pydoc_data", "doctest", "lib2to3", "distutils",
+    "setuptools", "pip", "idlelib", "test", "sqlite3", "_sqlite3", "xmlrpc", "curses",
+    "ssl", "_ssl", "_hashlib",  # blake2b (built in) replaces md5 for the cover cache
+    "comtypes.test",
+]
 
 
 def main() -> int:
@@ -53,10 +63,18 @@ def main() -> int:
         cmd += ["--collect-submodules", pkg]
     for mod in HIDDEN:
         cmd += ["--hidden-import", mod]
+    for mod in EXCLUDE:
+        cmd += ["--exclude-module", mod]
     cmd.append(str(ROOT / "main.py"))
 
     print(" ".join(cmd))
-    return subprocess.call(cmd, cwd=ROOT)
+    code = subprocess.call(cmd, cwd=ROOT)
+    if code == 0 and "--report" in sys.argv:
+        target = ROOT / "dist" / (NAME if onedir else NAME + ".exe")
+        size = (sum(f.stat().st_size for f in target.rglob("*") if f.is_file())
+                if target.is_dir() else target.stat().st_size)
+        print(f"Result: {target}  {size / 1024 / 1024:.1f} MB")
+    return code
 
 
 if __name__ == "__main__":

@@ -15,43 +15,43 @@ CARD_W, CARD_Y, CARD_H = 340, 150, 490
 
 T = {
  "en": dict(
-  sub="Legacy Windows Media Player in the modern Windows media controls",
-  wmp_t="Windows Media Player", wmp_s="wmplayer.exe (legacy)",
+  sub="Legacy Windows Media Player and classic Winamp in the modern Windows media controls",
+  wmp_t="WMP · Winamp", wmp_s="wmplayer.exe · winamp.exe",
   rows_h="WHAT THE BRIDGE READS",
-  rows=[("seek slider", "position"), ("transport buttons", "play / pause"),
-        ("now-playing text", "title"), ("open files", "candidates")],
+  rows=[("WMP window", "UI Automation"), ("WMP open files", "candidates"),
+        ("Winamp messages", "exact state"), ("Winamp playlist", "file path")],
   br_t="WMP → SMTC Bridge", br_s="wmp-smtc-bridge.exe",
-  steps=[("Identify the playing file", "open files + title shown by WMP"),
+  steps=[("Detect the player", "one bridge per player"),
+         ("Identify the playing file", "WMP: open files + UI text · Winamp: IPC"),
          ("Read tags and cover art", "mutagen: title, artist, album, length"),
-         ("Follow position and state", "UI Automation, every second"),
-         ("Publish an SMTC session", "source ID: WindowsMediaPlayer")],
-  pill="watcher: runs together with WMP",
+         ("Publish an SMTC session", "own source name for each player")],
+  pill="watcher: runs together with the player",
   win_t="Windows 11", win_s="media flyout · lock screen · SMTC apps",
   src="Source app", track="Track title", artist="Artist · Album",
   win_note=["Any app that reads SMTC", "now sees real data"],
-  a1=["UI Automation", "+ open files"], a2=["SMTC session:", "title, cover, progress"],
-  a3=["play · pause · next", "previous · seek"], a4=["WM_APPCOMMAND", "+ click on seek bar"],
+  a1=["UI Automation", "+ Winamp IPC"], a2=["SMTC session:", "title, cover, progress"],
+  a3=["play · pause · next", "previous · seek"], a4=["WM_APPCOMMAND · IPC", "+ click on WMP seek bar"],
   leg_data="data (read)", leg_ctl="commands (control)",
-  foot="A background watcher starts the bridge when WMP opens and stops it when WMP closes."),
+  foot="A background watcher starts the bridge when WMP or Winamp opens and stops it when the player closes."),
  "pl": dict(
-  sub="Starszy Windows Media Player w nowoczesnych kontrolkach multimediów Windows",
-  wmp_t="Windows Media Player", wmp_s="wmplayer.exe (starszy)",
+  sub="Starszy Windows Media Player i klasyczny Winamp w nowoczesnych kontrolkach multimediów Windows",
+  wmp_t="WMP · Winamp", wmp_s="wmplayer.exe · winamp.exe",
   rows_h="CO ODCZYTUJE MOSTEK",
-  rows=[("suwak przewijania", "pozycja"), ("przyciski transportu", "play / pauza"),
-        ("tekst „odtwarzane”", "tytuł"), ("otwarte pliki", "kandydaci")],
+  rows=[("okno WMP", "UI Automation"), ("otwarte pliki WMP", "kandydaci"),
+        ("komunikaty Winampa", "dokładny stan"), ("playlista Winampa", "ścieżka pliku")],
   br_t="WMP → SMTC Bridge", br_s="wmp-smtc-bridge.exe",
-  steps=[("Ustal grający plik", "otwarte pliki + tytuł z okna WMP"),
+  steps=[("Rozpoznaj odtwarzacz", "osobny mostek dla każdego"),
+         ("Ustal grający plik", "WMP: pliki + tekst z okna · Winamp: IPC"),
          ("Odczytaj tagi i okładkę", "mutagen: tytuł, artysta, album, czas"),
-         ("Śledź pozycję i stan", "UI Automation, co sekundę"),
-         ("Opublikuj sesję SMTC", "ID źródła: WindowsMediaPlayer")],
-  pill="watcher: działa razem z WMP",
+         ("Opublikuj sesję SMTC", "własna nazwa źródła dla każdego")],
+  pill="watcher: działa razem z odtwarzaczem",
   win_t="Windows 11", win_s="panel multimediów · ekran blokady · SMTC",
   src="Aplikacja źródłowa", track="Tytuł utworu", artist="Wykonawca · Album",
   win_note=["Każda aplikacja czytająca SMTC", "widzi teraz prawdziwe dane"],
-  a1=["UI Automation", "+ otwarte pliki"], a2=["sesja SMTC:", "tytuł, okładka, postęp"],
-  a3=["play · pauza · dalej", "wstecz · przewijanie"], a4=["WM_APPCOMMAND", "+ klik w pasek"],
+  a1=["UI Automation", "+ IPC Winampa"], a2=["sesja SMTC:", "tytuł, okładka, postęp"],
+  a3=["play · pauza · dalej", "wstecz · przewijanie"], a4=["WM_APPCOMMAND · IPC", "+ klik w pasek WMP"],
   leg_data="dane (odczyt)", leg_ctl="polecenia (sterowanie)",
-  foot="Watcher w tle uruchamia mostek, gdy otwierasz WMP, i zatrzymuje go po zamknięciu."),
+  foot="Watcher w tle uruchamia mostek, gdy otwierasz WMP albo Winampa, i zatrzymuje go po zamknięciu odtwarzacza."),
 }
 
 
@@ -106,9 +106,19 @@ def svg(lang):
     # ---- left card
     p.append(card(0, t["wmp_t"], t["wmp_s"]))
     cx = CARD_X[0] + CARD_W / 2
-    p.append(f'<rect x="{cx-62}" y="{CARD_Y+120}" width="124" height="124" rx="26" fill="url(#wmpbox)" stroke="#5aa2f0" stroke-width="2"/>')
-    p.append(f'<circle cx="{cx}" cy="{CARD_Y+182}" r="46" fill="url(#wmpball)"/>')
-    p.append(f'<path d="M{cx-14} {CARD_Y+158} L{cx+26} {CARD_Y+182} L{cx-14} {CARD_Y+206} Z" fill="#fff"/>')
+    # two player badges: WMP (blue box, orange ball) and Winamp (dark box, equalizer bars)
+    bw, gap = 104, 28
+    x_w, x_a, by = cx - bw - gap / 2, cx + gap / 2, CARD_Y + 128
+    wc = x_w + bw / 2
+    p.append(f'<rect x="{x_w}" y="{by}" width="{bw}" height="{bw}" rx="22" fill="url(#wmpbox)" stroke="#5aa2f0" stroke-width="2"/>')
+    p.append(f'<circle cx="{wc}" cy="{by+bw/2}" r="38" fill="url(#wmpball)"/>')
+    p.append(f'<path d="M{wc-11} {by+bw/2-20} L{wc+22} {by+bw/2} L{wc-11} {by+bw/2+20} Z" fill="#fff"/>')
+    p.append(f'<rect x="{x_a}" y="{by}" width="{bw}" height="{bw}" rx="22" fill="#171b26" stroke="#4a5470" stroke-width="2"/>')
+    for k, h in enumerate((34, 58, 44, 70, 40)):
+        bx = x_a + 16 + k * 15
+        p.append(f'<rect x="{bx}" y="{by+bw-16-h}" width="10" height="{h}" rx="2" fill="{ORANGE}"/>')
+    p.append(text(wc, by + bw + 22, "WMP", 14, MUTED, 600, "middle"))
+    p.append(text(x_a + bw / 2, by + bw + 22, "Winamp", 14, MUTED, 600, "middle"))
     p.append(text(CARD_X[0] + 30, CARD_Y + 294, t["rows_h"], 12.5, BLUE, 700).replace('<text ', '<text letter-spacing="1.6" ', 1))
     for r, (a, b) in enumerate(t["rows"]):
         y = CARD_Y + 332 + r * 42

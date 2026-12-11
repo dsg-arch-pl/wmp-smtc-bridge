@@ -6,10 +6,15 @@ Modes:
   (no arguments)   Double-click behaviour: install autostart and start the watcher,
                    or - when already installed - offer to uninstall / repair.
   --watch          Run the watcher (what the autostart entry launches).
-  --bridge         Run the bridge itself (the watcher launches it while WMP runs).
+  --bridge [wmp|winamp]
+                   Run the bridge of one player (the watcher launches it while that
+                   player runs).
   --install        Add to autostart and start the watcher now.
   --uninstall      Remove autostart and stop running processes.
-  --dump-ui        Save WMP's UI Automation tree to uia_dump.txt (for other languages).
+  --launch <wmp|winamp>
+                   Open the player (used by the Start menu source shortcuts).
+  --dump-ui        Save WMP's UI Automation tree to uia_dump.txt (for other languages or
+                   views; start WMP in the view you want to dump).
   --self-test      Check that all bundled modules load (used by CI).
   --version, --help
 """
@@ -17,7 +22,8 @@ import sys
 import traceback
 
 from wmp_common import (
-    APP_NAME, DATA_DIR, IDCANCEL, IDNO, IDYES, __version__, message_box,
+    APP_NAME, DATA_DIR, IDNO, IDYES, PLAYERS, __version__,
+    find_player_exe, message_box, tr, ui_language,
 )
 
 USAGE = __doc__
@@ -35,23 +41,20 @@ def do_install() -> None:
     import wmp_watcher as w
 
     lnk = w.install()
+    names = w.install_source_shortcuts()
     w.start_watcher_detached()
-    say(f"{APP_NAME} {__version__} installed and running in the background.\n\n"
-        "It starts automatically with Windows and bridges Windows Media Player to the "
-        "Windows media controls while WMP is open.\n\n"
-        f"Autostart entry: {lnk}\nLogs: {DATA_DIR}\n\n"
-        "Run this program again to uninstall or repair.")
+    say(tr("installed", lnk=lnk, data=DATA_DIR, names=", ".join(names) or "-"))
 
 
 def do_uninstall() -> None:
+    import wmp_shortcuts
     import wmp_watcher as w
 
+    n_shortcuts = len(list(wmp_shortcuts.folder().glob("*.lnk"))) if wmp_shortcuts.folder().exists() else 0
     removed = w.uninstall()
     killed = w.stop_running()
-    say(f"{APP_NAME} uninstalled.\n\n"
-        f"Autostart entry removed: {'yes' if removed else 'it was not installed'}.\n"
-        f"Stopped running processes: {killed}.\n\n"
-        "You can now delete the exe. Logs and cache stay in:\n" + str(DATA_DIR))
+    say(tr("uninstalled", removed=tr("yes") if removed else tr("not_installed"),
+           shortcuts=n_shortcuts, killed=killed, data=DATA_DIR))
 
 
 def do_toggle() -> None:
@@ -61,13 +64,7 @@ def do_toggle() -> None:
     if not w.is_installed():
         do_install()
         return
-    answer = message_box(
-        f"{APP_NAME} is already installed.\n\n"
-        "Yes - uninstall (remove autostart and stop it)\n"
-        "No - repair (re-register this copy and restart it)\n"
-        "Cancel - do nothing",
-        "yesnocancel",
-    )
+    answer = message_box(tr("already"), "yesnocancel")
     if answer == IDYES:
         do_uninstall()
     elif answer == IDNO:
@@ -76,15 +73,27 @@ def do_toggle() -> None:
     # IDCANCEL: nothing
 
 
+def do_launch(player: str) -> None:
+    """Opens the real player. Target of the Start menu shortcuts that name the media sources."""
+    import os
+
+    if player not in PLAYERS:
+        say(f"Unknown player: {player}", "error")
+        return
+    exe = find_player_exe(player)
+    if not exe:
+        say(tr("launch_fail", player=PLAYERS[player]["name"]), "error")
+        return
+    os.startfile(exe)
+
+
 def do_dump_ui() -> None:
     import wmp_uia_dump
 
     out = DATA_DIR / "uia_dump.txt"
     with open(out, "w", encoding="utf-8") as f:
         ok = wmp_uia_dump.dump(lambda line: print(line, file=f))
-    say(f"UI dump saved to:\n{out}" if ok else
-        "WMP window not found. Start Windows Media Player, play a track and try again.",
-        "info" if ok else "error")
+    say(tr("dump_ok", path=out) if ok else tr("dump_fail"), "info" if ok else "error")
 
 
 def do_self_test() -> int:
@@ -101,15 +110,21 @@ def do_self_test() -> int:
             lines.append(f"FAIL  {name}: {e!r}")
 
     check("winrt + bridge module", lambda: __import__("wmp_smtc_bridge"))
-    check("mutagen", lambda: __import__("mutagen"))
-    check("psutil", lambda: __import__("psutil"))
+    check("winrt media.control (WMP fallback)",
+          lambda: __import__("winrt.windows.media.control", fromlist=["x"]))
+    check("mutagen + media module", lambda: __import__("wmp_media"))
+    check("hashlib.blake2b (cover cache)", lambda: __import__("hashlib").blake2b(b"x"))
+    check("psutil + WMP driver", lambda: __import__("wmp_player_wmp"))
+    check("Winamp driver", lambda: __import__("wmp_player_winamp"))
     check("watcher module", lambda: __import__("wmp_watcher"))
+    check("shortcut helper", lambda: __import__("wmp_shortcuts"))
 
     def uia():
         import uiautomation as auto
         auto.GetRootControl()  # forces the COM client to initialise
     check("uiautomation (COM)", uia)
 
+    lines.append(f"INFO  dialog language: {ui_language()}")
     (DATA_DIR / "self-test.txt").write_text(
         f"{APP_NAME} {__version__}\n" + "\n".join(lines) + "\n", encoding="utf-8")
     if sys.stdout is not None:
@@ -127,7 +142,9 @@ def main(argv: list[str]) -> int:
             wmp_watcher.watch()
         elif mode == "--bridge":
             import wmp_smtc_bridge
-            wmp_smtc_bridge.run()
+            wmp_smtc_bridge.run(argv[1].lower() if len(argv) > 1 else None)
+        elif mode == "--launch":
+            do_launch(argv[1].lower() if len(argv) > 1 else "wmp")
         elif mode == "--install":
             do_install()
         elif mode == "--uninstall":
@@ -145,7 +162,7 @@ def main(argv: list[str]) -> int:
     except Exception:  # noqa: BLE001
         err = traceback.format_exc()
         (DATA_DIR / "error.log").write_text(err, encoding="utf-8")
-        say(f"{APP_NAME} failed:\n\n{err.splitlines()[-1]}\n\nDetails: {DATA_DIR / 'error.log'}", "error")
+        say(tr("failed", err=err.splitlines()[-1], log=DATA_DIR / "error.log"), "error")
         return 1
     return 0
 
