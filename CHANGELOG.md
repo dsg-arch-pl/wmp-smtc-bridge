@@ -10,8 +10,11 @@
 - `build_exe.py` / `build.bat` for local builds, `RELEASING.md`, `main.py` entry point and `wmp_common.py` shared module.
 
 ### Fixed
-- Windows 11 showed **"Unknown app"** as the media source. The display name `Windows Media Player` is now registered for the AppUserModelID in `HKCU` (removed again on uninstall).
+- The display name `Windows Media Player` is now registered for the AppUserModelID in `HKCU` (removed again on uninstall). Apps that read it use it.
 - Seeking no longer tries `SetValue` first (WMP always rejects it): faster and a cleaner log. Set `TRY_SET_VALUE = True` to bring it back.
+
+### Known issues
+- The Windows 11 media flyout still labels the source "Unknown app" (it ignores the registered name). Title, cover art, progress and controls work. Planned fix: 1.2.0.
 
 ### Changed
 - Logs and the cover cache live in `%LOCALAPPDATA%\wmp-smtc-bridge\` when running the exe; logs are rotated at 1 MB.

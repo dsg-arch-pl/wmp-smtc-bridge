@@ -1,8 +1,4 @@
-<<<<<<< Updated upstream
-<p align="center"><img src="docs/logo.png" width="600"></p>
-=======
 ![WMP > SMTC Bridge](docs/logo.png)
->>>>>>> Stashed changes
 
 # WMP → SMTC Bridge
 
@@ -20,7 +16,7 @@ Stary WMP daje Windowsowi tylko pustą, automatycznie wygenerowaną sesję multi
 - **Prawdziwa pozycja odtwarzania** odczytywana z WMP, więc przewinięcie w WMP od razu widać w panelu
 - Stan play / pauza
 - Sterowanie zdalne: play/pauza, następny, poprzedni oraz **przewijanie** z innych aplikacji i urządzeń
-- W panelu multimediów Windows widoczne jako **„Windows Media Player"**
+- Rejestruje nazwę źródła „Windows Media Player” dla aplikacji, które ją czytają (patrz *Znane problemy* dla panelu Windows 11)
 - Działa cicho w tle i startuje oraz kończy się razem z WMP
 - Dostępne jako **pojedynczy plik exe** (bez Pythona) albo zwykłe skrypty Pythona
 - Nie wymaga uprawnień administratora
@@ -74,7 +70,7 @@ install.bat
 1. **Watcher** czeka na `wmplayer.exe` i odpowiednio uruchamia lub zatrzymuje mostek (bez okna konsoli).
 2. **Mostek** czyta okno WMP przez **UI Automation**: suwak przewijania (pozycja), przyciski transportu (play/pauza) i tekst „aktualnie odtwarzane".
 3. WMP nie mówi nikomu, który plik gra, więc mostek traktuje pliki otwarte przez `wmplayer.exe` jako *kandydatów*, a o wyborze decyduje tekst wyświetlany przez WMP. Tagi, długość i okładka pochodzą z [`mutagen`](https://mutagen.readthedocs.io/).
-4. Dane są publikowane przez sesję SMTC obiektu `MediaPlayer` pod identyfikatorem AppUserModelID `WindowsMediaPlayer`. Nazwa wyświetlana jest rejestrowana w `HKCU\Software\Classes\AppUserModelId` — dzięki temu Windows 11 pokazuje *„Windows Media Player"* zamiast *„Nieznana aplikacja"*.
+4. Dane są publikowane przez sesję SMTC obiektu `MediaPlayer` pod identyfikatorem AppUserModelID `WindowsMediaPlayer`. Nazwa wyświetlana jest dodatkowo rejestrowana w `HKCU\Software\Classes\AppUserModelId`. Część aplikacji z niej korzysta, panel multimediów Windows 11 na razie nie (patrz *Znane problemy*).
 5. Polecenia wracające z SMTC trafiają do WMP jako `WM_APPCOMMAND`. Przewijanie polega na kliknięciu w pasek w odpowiednim miejscu.
 
 ## Konfiguracja
@@ -113,10 +109,14 @@ Nazwy elementów interfejsu **zależą od języka**. Domyślnie są polskie (`Sz
 ## Rozwiązywanie problemów
 
 - Logi: `bridge.log` i `watcher.log` w folderze danych.
-- **Nadal „Nieznana aplikacja" w panelu multimediów:** uruchom mostek od nowa (zamknij i otwórz WMP). Jeśli Windows dalej pokazuje starą nazwę, wyloguj się i zaloguj ponownie. Nazwa jest zapisana w `HKCU\Software\Classes\AppUserModelId\WindowsMediaPlayer`.
+- **„Nieznana aplikacja” w panelu multimediów Windows 11:** znany problem, opis niżej. Dotyczy tylko podpisu, a nie tytułu, okładki ani sterowania.
 - **Widać „No track":** rotujący tekst WMP musi choć raz pokazać tytuł utworu. Jeśli nigdy nie pasuje do tagów pliku, w `bridge.log` znajdziesz teksty, które mostek widział (`Track not identified...`). Komunikaty w logach są po angielsku.
 - **Przewijanie nie działa:** program klika w pasek, więc okno WMP musi być widoczne (niezminimalizowane). Kursor myszy na chwilę skacze.
 - **Po aktualizacji exe lub skryptów:** kliknij dwukrotnie exe i wybierz *naprawę* albo zamknij WMP i otwórz go ponownie.
+
+## Znane problemy
+
+- **Panel multimediów Windows 11 podpisuje źródło „Nieznana aplikacja”.** Nazwa zarejestrowana w `HKCU` nie jest przez ten panel odczytywana. Inne aplikacje pokazują źródło po swojemu (część wyświetla surowy identyfikator `WindowsMediaPlayer`, inne skróconą nazwę). Tytuł, okładka, postęp i sterowanie nie są dotknięte. Poprawka jest planowana w 1.2.0.
 
 ## Ograniczenia
 
@@ -133,6 +133,12 @@ build.bat
 ```
 
 Instaluje wymagania budowania i uruchamia `build_exe.py` (PyInstaller); wynik to `dist\wmp-smtc-bridge.exe`. Parametr `--onedir` daje build w folderze, który startuje szybciej i rzadziej budzi antywirusy. Proces wydawania opisuje [RELEASING.md](RELEASING.md).
+
+## Wsparcie
+
+Jeśli projekt zaoszczędził ci czas, możesz [postawić mi kawę na Ko-fi](https://ko-fi.com/dsg_pl). Dziękuję!
+
+[![Wesprzyj mnie na Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/dsg_pl)
 
 ## Współtworzenie
 

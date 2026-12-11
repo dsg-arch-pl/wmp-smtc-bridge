@@ -46,7 +46,7 @@
 <circle cx="594" cy="528" r="16" fill="#4da3ff" fill-opacity="0.18" stroke="#4da3ff" stroke-width="2"/>
 <text x="594" y="534" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="17" font-weight="700" fill="#4da3ff" text-anchor="middle">4</text>
 <text x="624" y="526" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="18.5" font-weight="700" fill="#f2f5fb" text-anchor="start">Publish an SMTC session</text>
-<text x="624" y="549" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">shown as “Windows Media Player”</text>
+<text x="624" y="549" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14.5" font-weight="400" fill="#9fb0d0" text-anchor="start">source ID: WindowsMediaPlayer</text>
 <rect x="574" y="584" width="292" height="36" rx="18" fill="#ff9f2e" fill-opacity="0.14" stroke="#ff9f2e" stroke-width="1.5"/>
 <text x="720.0" y="607.5" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="600" fill="#ffd9a3" text-anchor="middle">watcher: runs together with WMP</text>
 <rect x="1060" y="150" width="340" height="490" rx="18" fill="url(#card)" stroke="#2a3b66" stroke-width="1.5"/>
@@ -55,7 +55,7 @@
 <line x1="1084" y1="242" x2="1376" y2="242" stroke="#2a3b66" stroke-width="1.5"/>
 <rect x="1082" y="262" width="296" height="292" rx="14" fill="#0b1224" stroke="#2f4373" stroke-width="1.5"/>
 <circle cx="1106" cy="289" r="8" fill="url(#wmpball)"/>
-<text x="1122" y="294" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="400" fill="#9fb0d0" text-anchor="start">Windows Media Player</text>
+<text x="1122" y="294" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="14" font-weight="400" fill="#9fb0d0" text-anchor="start">Source app</text>
 <rect x="1098" y="314" width="84" height="84" rx="10" fill="url(#cover)"/>
 <g fill="#fff" fill-opacity="0.92"><circle cx="1134" cy="376" r="8"/><rect x="1140" y="340" width="4" height="36"/><path d="M1140 340 q18 4 14 22 q-2 -12 -14 -12z"/></g>
 <text x="1196" y="348" font-family="Inter,'Segoe UI',Arial,sans-serif" font-size="19" font-weight="700" fill="#f2f5fb" text-anchor="start">Track title</text>

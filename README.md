@@ -1,8 +1,4 @@
-<<<<<<< Updated upstream
-<p align="center"><img src="docs/logo.png" width="600"></p>
-=======
 ![WMP > SMTC Bridge](docs/logo.png)
->>>>>>> Stashed changes
 
 # WMP → SMTC Bridge
 
@@ -20,7 +16,7 @@ Legacy WMP only gives Windows an empty, auto-generated media session (it even sh
 - **Real playback position** read from WMP, so seeking inside WMP is reflected immediately
 - Play / pause state
 - Remote control: play/pause, next, previous and **seeking** from other apps and devices
-- Appears as **"Windows Media Player"** in the Windows media UI
+- Registers the source name "Windows Media Player" for apps that read it (see *Known issues* for the Windows 11 flyout)
 - Runs silently in the background and starts/stops together with WMP
 - Available as a **single exe** — no Python needed — or as plain Python scripts
 - No admin rights needed
@@ -74,7 +70,7 @@ install.bat
 1. The **watcher** waits for `wmplayer.exe` and starts/stops the bridge accordingly (no console window).
 2. The **bridge** reads WMP's window through **UI Automation**: the seek slider (position), the transport buttons (play/pause) and the now-playing text.
 3. WMP does not tell anyone which file is playing, so the bridge uses the files `wmplayer.exe` has open as *candidates* and the text WMP displays to decide which one is really playing. Tags, duration and cover art come from [`mutagen`](https://mutagen.readthedocs.io/).
-4. The data is published through a `MediaPlayer`'s SMTC session under the AppUserModelID `WindowsMediaPlayer`. A display name for it is registered in `HKCU\Software\Classes\AppUserModelId`, which is what makes Windows 11 show *"Windows Media Player"* instead of *"Unknown app"*.
+4. The data is published through a `MediaPlayer`'s SMTC session under the AppUserModelID `WindowsMediaPlayer`. A display name for it is also registered in `HKCU\Software\Classes\AppUserModelId`. Some apps use that name; the Windows 11 flyout currently does not (see *Known issues*).
 5. Commands coming back from SMTC are sent to WMP as `WM_APPCOMMAND`. Seeking is done by clicking the seek bar at the requested position.
 
 ## Configuration
@@ -113,10 +109,14 @@ The UI element names are **language-dependent**. The defaults are Polish (`Szuka
 ## Troubleshooting
 
 - Logs: `bridge.log` and `watcher.log` in the data folder.
-- **Still "Unknown app" in the media flyout:** restart the bridge (close and reopen WMP). If Windows keeps showing the old name, sign out and in again. The name is registered in `HKCU\Software\Classes\AppUserModelId\WindowsMediaPlayer`.
+- **"Unknown app" in the Windows 11 media flyout:** known issue, see below. It only affects the label, not the title, cover art or controls.
 - **"No track" shown:** WMP's rotating text must show the track title at least once. If it never matches the file tags, `bridge.log` will contain the texts it saw (`Track not identified...`).
 - **Seeking does nothing:** the seek bar is clicked, so the WMP window must be visible (not minimized). The mouse pointer jumps for a moment.
 - **After updating the exe or the scripts:** double-click the exe and choose *repair*, or close WMP and open it again.
+
+## Known issues
+
+- **The Windows 11 media flyout labels the source "Unknown app".** The display name registered in `HKCU` is not picked up by the flyout. Other apps show the source differently (some use the raw ID `WindowsMediaPlayer`, others a shortened name). Title, cover art, progress and controls are not affected. A fix is planned for 1.2.0.
 
 ## Limitations
 
@@ -133,6 +133,12 @@ build.bat
 ```
 
 Installs the build requirements and runs `build_exe.py` (PyInstaller); the result is `dist\wmp-smtc-bridge.exe`. Pass `--onedir` for a folder build that starts faster and is flagged by antivirus less often. See [RELEASING.md](RELEASING.md) for the release process.
+
+## Support
+
+If this project saved you some time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/dsg_pl). Thank you!
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/dsg_pl)
 
 ## Contributing
 

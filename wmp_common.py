@@ -62,7 +62,7 @@ def message_box(text: str, kind: str = "info") -> int:
 def register_app_id(app_id: str = APP_ID, display_name: str = APP_DISPLAY_NAME) -> bool:
     """
     Registers a display name for our AppUserModelID in HKCU (no admin rights needed).
-    Without it Windows 11 labels the media source "Unknown app".
+    Some apps show this name; the Windows 11 media flyout does not use it (known issue).
     """
     try:
         import winreg
