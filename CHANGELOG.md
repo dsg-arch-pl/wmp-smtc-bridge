@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.3.0 - 2026-12-12
+
+### Added
+- **Update check:** about a minute after start and then once a day (`update_interval_hours`) a short-lived process asks the GitHub releases API for the latest release and shows a notice (*open page / later / skip this version*). Nothing is downloaded or installed automatically. `--check-update`, `"check_updates": false` to switch it off. No TLS stack is bundled: the request goes through the `curl.exe` that ships with Windows (PowerShell as a fallback).
+- **Settings → Apps entry** (`HKCU`, no admin rights) created by install / repair and removed by uninstall. `--uninstall --confirm` (what *Uninstall* runs) asks for confirmation and offers to delete the exe, logs, settings and cache.
+- **WACUP** (same message API as Winamp; the right window is chosen by the executable, so Winamp and WACUP can run side by side).
+- **Generic mode** for players without a control API: **foobar2000**, **MusicBee**, **XMPlay** presets and `custom_players` in `config.json` (title regex, pause regex, command line per button). Position is estimated, there is no seeking (the SMTC seek range is disabled), pause is read from the title. Experimental.
+- **Own icon** (bridge arch over equalizer bars, three drawings for 16-24 / 32-48 / 64-256 px) in the exe, in *Settings → Apps* and in the README; `tools/make_icon.py` also builds the GitHub social preview image.
+- **README:** light before/after picture at the top (`docs/overview*.png`), Ko-fi button right under it, *Supported players*, *Adding a player or fixing a preset*, *Similar projects*. The technical diagram moved to *How it works* and shows the new players.
+- `--status` (writes `status.txt` with players, shortcuts, window titles of generic players and recent log lines, opens it), `--open-config` (creates `config.json` from a template and opens it).
+- Unit tests of the pure logic (`tests/`, 31 tests) run on Linux in CI before the exe is built; CI also runs on pushes to `main` and pull requests (the exe itself is still built for tags and on demand).
+
+### Changed
+- `PLAYERS` in `wmp_common.py` now has a `driver` and a list of executables per player; the watcher maps process names to players. The track selector moved to `wmp_selector.py` (shared by WMP and the generic mode).
+- Start menu source shortcuts pass the player's path to `--launch`, so players unknown to the registry open too.
+- `tools/measure.py` ignores unrelated processes and sums private memory.
+
+### Fixed
+- Presets can be tweaked in `custom_players` without repeating `exe`.
+
+### Known issues
+- After updating from 1.2.0 run the exe once and choose *repair* (adds the *Apps* entry).
+- foobar2000, MusicBee and XMPlay presets were written from the players' documentation; title formats differ between setups, use `--status` and adjust `title_regex`.
+- AIMP is not built in yet (its remote API needs verifying against the SDK); it can be added through `custom_players`.
+
 ## 1.2.0 - 2026-12-12
 
 ### Added

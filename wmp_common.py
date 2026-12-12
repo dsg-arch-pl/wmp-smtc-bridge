@@ -5,29 +5,58 @@ Kept deliberately light (stdlib + ctypes only): the always-running watcher impor
 import ctypes
 import json
 import os
+import re
 import sys
 from functools import lru_cache
 from pathlib import Path
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
+REPO = "dsg-arch-pl/wmp-smtc-bridge"
 APP_NAME = "WMP-SMTC Bridge"
 FROZEN = bool(getattr(sys, "frozen", False))  # True inside the PyInstaller exe
 
 # Supported players. Each gets its own bridge process, AppUserModelID and source name,
 # so the Windows media flyout never labels Winamp as Windows Media Player.
 # An AppUserModelID must not contain spaces; the display name may.
-PLAYERS = {
+#   driver "wmp"     UI Automation of the legacy Windows Media Player window
+#   driver "winamp"  Winamp message API (also used by WACUP)
+#   driver "generic" window title + open files + media commands (foobar2000, MusicBee,
+#                    XMPlay and anything you add under "custom_players" in config.json)
+BUILTIN_PLAYERS = {
     "wmp": {
-        "exe": "wmplayer.exe",
-        "window_class": "WMPlayerApp",
-        "app_id": "WindowsMediaPlayer",
-        "name": "Windows Media Player",
+        "exe": ["wmplayer.exe"], "window_class": "WMPlayerApp", "driver": "wmp",
+        "app_id": "WindowsMediaPlayer", "name": "Windows Media Player",
+        "folder": "Windows Media Player",
     },
     "winamp": {
-        "exe": "winamp.exe",
-        "window_class": "Winamp v1.x",
-        "app_id": "Winamp",
-        "name": "Winamp",
+        "exe": ["winamp.exe"], "window_class": "Winamp v1.x", "driver": "winamp",
+        "app_id": "Winamp", "name": "Winamp", "folder": "Winamp",
+    },
+    "wacup": {
+        "exe": ["wacup.exe"], "window_class": "Winamp v1.x", "driver": "winamp",
+        "app_id": "WACUP", "name": "WACUP", "folder": "WACUP",
+    },
+    # Generic players: title_regex needs a group named "text" (what is playing); optional
+    # groups "artist" / "title". paused_regex is searched in the whole title. These presets
+    # depend on the window title format of the player: adjust them in config.json if needed.
+    "foobar2000": {
+        "exe": ["foobar2000.exe"], "driver": "generic", "app_id": "foobar2000",
+        "name": "foobar2000", "folder": "foobar2000",
+        "title_regex": r"^(?!foobar2000(?: v[\d.]+)?$)(?P<text>.+?)(?:\s*\[foobar2000[^\]]*\])?$",
+        "paused_regex": r"(?i)\bpaused\b",
+        "cli": {"play": "/playpause", "pause": "/playpause", "next": "/next", "previous": "/prev"},
+    },
+    "musicbee": {
+        "exe": ["musicbee.exe"], "driver": "generic", "app_id": "MusicBee",
+        "name": "MusicBee", "folder": "MusicBee",
+        "title_regex": r"^(?!MusicBee$)(?P<text>.+?)(?:\s+-\s+MusicBee)?$",
+        "paused_regex": r"(?i)\bpaused\b",
+    },
+    "xmplay": {
+        "exe": ["xmplay.exe"], "driver": "generic", "app_id": "XMPlay",
+        "name": "XMPlay", "folder": "XMPlay",
+        "title_regex": r"^(?!XMPlay$)(?P<text>.+?)(?:\s+-\s+XMPlay)?$",
+        "paused_regex": r"(?i)\bpaused\b",
     },
 }
 
@@ -55,12 +84,52 @@ def load_config() -> dict:
         return {}
 
 
+def _build_players() -> dict:
+    """Built-in players merged with "custom_players" from config.json."""
+    players = {k: dict(v) for k, v in BUILTIN_PLAYERS.items()}
+    custom = load_config().get("custom_players")
+    if isinstance(custom, dict):
+        for raw_key, c in custom.items():
+            key = re.sub(r"[^a-z0-9_-]", "", str(raw_key).lower())
+            if not key or not isinstance(c, dict):
+                continue
+            if key not in players and not c.get("exe"):
+                continue  # a new player needs at least its exe; presets can be tweaked without it
+            entry = {**players.get(key, {}), **c}
+            exes = entry["exe"] if isinstance(entry["exe"], list) else [entry["exe"]]
+            entry["exe"] = [str(e).lower() for e in exes]
+            entry.setdefault("driver", "generic")
+            entry.setdefault("name", key)
+            entry.setdefault("app_id", re.sub(r"[^A-Za-z0-9.]", "", entry["name"]) or key)
+            players[key] = entry
+    return players
+
+
+PLAYERS = _build_players()
+
+
+def player_exes(player: str) -> list[str]:
+    return [e.lower() for e in PLAYERS[player]["exe"]]
+
+
+CONFIG_TEMPLATE = {
+    "language": "auto",
+    "check_updates": True,
+    "update_interval_hours": 24,
+    "players": list(BUILTIN_PLAYERS),
+    "source_names": {},
+    "start_menu_shortcuts": True,
+    "no_track_title": "",
+    "custom_players": {},
+}
+
+
 def enabled_players() -> list[str]:
     """Players the watcher looks for. config.json: "players": ["wmp", "winamp"]."""
     wanted = load_config().get("players")
     if isinstance(wanted, list):
         return [p for p in PLAYERS if p in wanted]
-    return list(PLAYERS)
+    return list(PLAYERS)  # the watcher only reacts to players that are actually running
 
 
 def source_name(player: str) -> str:
@@ -114,6 +183,17 @@ TEXTS = {
                      "Start WMP, play a track and try again.",
         "failed": "{app} failed:\n\n{err}\n\nDetails: {log}",
         "launch_fail": "{player} was not found on this computer.",
+        "confirm_uninstall": "Uninstall {app}?\n\nIt will be removed from autostart, the Start menu "
+                             "source shortcuts will be deleted and the running processes stopped.",
+        "delete_files": "Also delete the exe file and the logs, settings and cache?\n\n{data}",
+        "files_deleted": "The exe file and the data folder are being deleted.",
+        "update_available": "A new version of {app} is available: {new} (you have {ver}).\n\n"
+                            "Yes - open the download page\nNo - remind me later\n"
+                            "Cancel - skip this version",
+        "update_none": "You have the latest version of {app} ({ver}).",
+        "update_fail": "Could not check for updates (no internet connection or GitHub is not "
+                       "reachable).\n\nDetails: {log}",
+        "status_saved": "Status report saved to:\n{path}",
         "no_track": "No track",
     },
     "pl": {
@@ -138,6 +218,17 @@ TEXTS = {
                      "Uruchom WMP, włącz utwór i spróbuj ponownie.",
         "failed": "{app}: wystąpił błąd:\n\n{err}\n\nSzczegóły: {log}",
         "launch_fail": "Nie znaleziono programu {player} na tym komputerze.",
+        "confirm_uninstall": "Odinstalować {app}?\n\nProgram zostanie usunięty z autostartu, skróty "
+                             "źródeł w menu Start zostaną skasowane, a działające procesy zatrzymane.",
+        "delete_files": "Usunąć też plik exe oraz logi, ustawienia i pamięć podręczną?\n\n{data}",
+        "files_deleted": "Plik exe i folder z danymi są usuwane.",
+        "update_available": "Dostępna jest nowa wersja programu {app}: {new} (masz {ver}).\n\n"
+                            "Tak - otwórz stronę pobierania\nNie - przypomnij później\n"
+                            "Anuluj - pomiń tę wersję",
+        "update_none": "Masz najnowszą wersję programu {app} ({ver}).",
+        "update_fail": "Nie udało się sprawdzić aktualizacji (brak internetu albo GitHub jest "
+                       "niedostępny).\n\nSzczegóły: {log}",
+        "status_saved": "Raport o stanie zapisano w:\n{path}",
         "no_track": "Brak utworu",
     },
 }
@@ -222,29 +313,31 @@ def unregister_app_id(app_id: str) -> bool:
 
 def find_player_exe(player: str) -> str | None:
     """Path of the installed player, or None."""
-    exe = PLAYERS[player]["exe"]
+    meta = PLAYERS[player]
     cands: list[Path] = []
     try:
         import winreg
 
-        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-            try:
-                with winreg.OpenKey(hive, rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as k:
-                    cands.append(Path(winreg.QueryValue(k, None)))
-            except OSError:
-                pass
+        for exe in meta["exe"]:
+            for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                try:
+                    with winreg.OpenKey(hive, rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as k:
+                        cands.append(Path(winreg.QueryValue(k, None)))
+                except OSError:
+                    pass
         if player == "winamp":
             try:  # the Winamp installer stores its folder as the default value
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Winamp") as k:
-                    cands.append(Path(winreg.QueryValue(k, None)) / exe)
+                    cands.append(Path(winreg.QueryValue(k, None)) / meta["exe"][0])
             except OSError:
                 pass
     except ImportError:
         pass
-    folder = "Windows Media Player" if player == "wmp" else "Winamp"
-    for env in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"):
+    folder = meta.get("folder") or meta["name"]
+    for env in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA"):
         if os.environ.get(env):
-            cands.append(Path(os.environ[env]) / folder / exe)
+            for exe in meta["exe"]:
+                cands.append(Path(os.environ[env]) / folder / exe)
     for c in cands:
         try:
             c = Path(str(c).strip('"'))

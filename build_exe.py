@@ -31,7 +31,8 @@ COLLECT_ALL = [
 COLLECT_SUBMODULES = ["mutagen"]  # one module per audio format, loaded dynamically
 # Imported lazily (inside functions), so PyInstaller's static analysis would miss them.
 HIDDEN = ["wmp_smtc_bridge", "wmp_watcher", "wmp_uia_dump", "wmp_media", "wmp_shortcuts",
-          "wmp_player_wmp", "wmp_player_winamp", "psutil", "mutagen"]
+          "wmp_player_wmp", "wmp_player_winamp", "wmp_player_generic", "wmp_selector",
+          "wmp_update", "wmp_status", "psutil", "mutagen"]
 # Standard-library and package parts the program never uses (smaller exe, less RAM).
 # If a self-test fails after adding something here, remove it again.
 EXCLUDE = [

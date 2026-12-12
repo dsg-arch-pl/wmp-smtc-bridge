@@ -6,7 +6,8 @@ its own AppUserModelID and source name, so Windows never labels Winamp as Window
 Player. This module holds everything the players have in common: the SMTC session,
 track metadata, timeline and the main loop.
 
-    python wmp_smtc_bridge.py [--player wmp|winamp]     (default: whichever is running)
+    python wmp_smtc_bridge.py [--player <id>]     (wmp, winamp, wacup, foobar2000, ...;
+                                                   default: whichever is running)
 """
 import asyncio
 import ctypes
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from wmp_common import (
     FROZEN, PLAYERS, __version__, bridge_log_name, ensure_std_streams, load_config,
-    register_app_id, source_name, tr,
+    player_exes, register_app_id, source_name, tr,
 )
 
 # --- Configuration ---
@@ -78,11 +79,15 @@ BUTTONS = {Btn.NEXT: "next", Btn.PREVIOUS: "previous", Btn.PLAY: "play", Btn.PAU
 
 def load_driver(player: str):
     """Imports only the driver that is needed (Winamp never loads uiautomation/psutil)."""
-    if player == "winamp":
+    kind = PLAYERS[player].get("driver", "generic")
+    if kind == "winamp":
         import wmp_player_winamp as mod
-    else:
+        return mod.Driver(player)
+    if kind == "wmp":
         import wmp_player_wmp as mod
-    return mod.Driver()
+        return mod.Driver()
+    import wmp_player_generic as mod
+    return mod.Driver(player)
 
 
 # ---------------------------------------------------------------- SMTC helpers
@@ -117,14 +122,15 @@ def to_ts(sec: float) -> timedelta:
     return timedelta(seconds=max(0.0, float(sec)))
 
 
-def update_timeline(smtc, pos: float, dur: float) -> None:
+def update_timeline(smtc, pos: float, dur: float, can_seek: bool = True) -> None:
     try:
         dur = max(dur, pos, 1.0)
         pos = min(max(pos, 0.0), dur)
         t = SystemMediaTransportControlsTimelineProperties()
         t.start_time = to_ts(0)
         t.min_seek_time = to_ts(0)
-        t.max_seek_time = to_ts(dur)
+        # a zero seek range tells Windows the track cannot be seeked (players without a seek API)
+        t.max_seek_time = to_ts(dur if can_seek else 0)
         t.end_time = to_ts(dur)
         t.position = to_ts(pos)
         smtc.update_timeline_properties(t)
@@ -195,7 +201,8 @@ async def main(player: str) -> None:
     def on_seek(sender, args):
         sec = args.requested_playback_position.total_seconds()
         print(f"SMTC: seek requested to {sec:.0f}s")
-        driver.seek(sec)
+        if driver.CAN_SEEK:
+            driver.seek(sec)
 
     try:
         smtc.add_playback_position_change_requested(on_seek)
@@ -204,6 +211,7 @@ async def main(player: str) -> None:
         print("Remote seeking unavailable:", e)
 
     track_key = None          # identity of the current track
+    track_file: Path | None = None
     info: dict = {"duration": 0.0}
     cover: Path | None = None
     pos = 0.0
@@ -222,12 +230,17 @@ async def main(player: str) -> None:
             continue
 
         file = state.get("file")
-        key = file or state.get("key")
-        if key != track_key:
-            track_key = key
+        key = state.get("key") or file
+        # a new track, or the file behind the same track just got identified (generic players
+        # first know only the title text): rebuild the metadata; only a new track resets the position
+        if key != track_key or (key and file != track_file):
+            new_track = key != track_key
+            track_key, track_file = key, file
             if key:
                 info, cover = await asyncio.to_thread(build_info, state)
-                pos = 0.0
+                if new_track:
+                    pos = 0.0
+                shown_track = object()  # force the SMTC metadata update below
                 print("Selected:", file.name if file else info["title"], f"(reason: {state.get('reason', '')})")
             else:
                 info, cover = {"duration": 0.0}, None
@@ -296,7 +309,7 @@ async def main(player: str) -> None:
                 print("Status:", "stopped" if stopped else "playing" if playing else "paused")
 
         if key:
-            update_timeline(smtc, pos, info["duration"])
+            update_timeline(smtc, pos, info["duration"], driver.CAN_SEEK)
 
         await asyncio.sleep(POLL_INTERVAL)
 
@@ -320,8 +333,8 @@ def detect_player() -> str:
     from wmp_watcher import running_processes
 
     running = running_processes()
-    for key, meta in PLAYERS.items():
-        if meta["exe"] in running:
+    for key in PLAYERS:
+        if any(exe in running for exe in player_exes(key)):
             return key
     return "wmp"
 

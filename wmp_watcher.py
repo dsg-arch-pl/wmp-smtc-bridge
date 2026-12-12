@@ -20,8 +20,9 @@ from ctypes import wintypes
 from pathlib import Path
 
 from wmp_common import (
-    DATA_DIR, FROZEN, PLAYERS, bridge_log_name, enabled_players, ensure_std_streams,
-    find_player_exe, rotate_log, source_name, unregister_app_id,
+    APP_NAME, DATA_DIR, FROZEN, PLAYERS, REPO, __version__, bridge_log_name, enabled_players,
+    ensure_std_streams, find_player_exe, load_config, player_exes, rotate_log, source_name,
+    unregister_app_id,
 )
 
 NAME = "WMPBridgeWatcher"
@@ -83,7 +84,7 @@ def install_source_shortcuts() -> list[str]:
     names = []
     for player in enabled_players():
         exe = find_player_exe(player)
-        if player == "wmp" or exe:  # Winamp: only when it is installed
+        if player == "wmp" or exe:  # the others: only when installed (the bridge adds them later)
             try:
                 wmp_shortcuts.create(player, exe)
                 names.append(source_name(player))
@@ -111,10 +112,66 @@ def install() -> Path:
     subprocess.check_call(["powershell", "-NoProfile", "-Command", ps],
                           stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL,
                           creationflags=CREATE_NO_WINDOW)
+    register_uninstall_entry()
     return lnk
 
 
+# ---------------------------------------------------------------- Settings > Apps entry
+UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\WMP-SMTC-Bridge"
+
+
+def uninstall_command() -> str:
+    """What Settings > Apps runs for 'Uninstall'."""
+    if FROZEN:
+        return subprocess.list2cmdline([sys.executable, "--uninstall", "--confirm"])
+    return subprocess.list2cmdline([pythonw(), str(HERE / "main.py"), "--uninstall", "--confirm"])
+
+
+def register_uninstall_entry() -> bool:
+    """Adds the program to Settings > Apps > Installed apps (HKCU: no admin rights needed)."""
+    try:
+        import winreg
+
+        icon = (sys.executable if FROZEN else str(HERE / "assets" / "icon.ico"))
+        try:
+            size_kb = int(Path(sys.executable).stat().st_size / 1024) if FROZEN else 0
+        except OSError:
+            size_kb = 0
+        values = {
+            "DisplayName": (winreg.REG_SZ, APP_NAME),
+            "DisplayVersion": (winreg.REG_SZ, __version__),
+            "Publisher": (winreg.REG_SZ, REPO.split("/")[0]),
+            "DisplayIcon": (winreg.REG_SZ, icon),
+            "InstallLocation": (winreg.REG_SZ, _workdir()),
+            "InstallDate": (winreg.REG_SZ, time.strftime("%Y%m%d")),
+            "UninstallString": (winreg.REG_SZ, uninstall_command()),
+            "URLInfoAbout": (winreg.REG_SZ, f"https://github.com/{REPO}"),
+            "HelpLink": (winreg.REG_SZ, f"https://github.com/{REPO}/issues"),
+            "NoModify": (winreg.REG_DWORD, 1),
+            "NoRepair": (winreg.REG_DWORD, 1),
+        }
+        if size_kb:
+            values["EstimatedSize"] = (winreg.REG_DWORD, size_kb)
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            for name, (kind, val) in values.items():
+                winreg.SetValueEx(k, name, 0, kind, val)
+        return True
+    except OSError:
+        return False
+
+
+def remove_uninstall_entry() -> bool:
+    try:
+        import winreg
+
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY)
+        return True
+    except OSError:
+        return False
+
+
 def uninstall() -> bool:
+    remove_uninstall_entry()
     for meta in PLAYERS.values():
         unregister_app_id(meta["app_id"])  # remove the registered media source names
     try:
@@ -234,6 +291,20 @@ def start_bridge(player: str) -> subprocess.Popen:
         log.close()  # the child has its own copy of the handle
 
 
+def update_check_command() -> list[str]:
+    if FROZEN:
+        return [sys.executable, "--check-update", "--auto"]
+    return [pythonw(), str(HERE / "main.py"), "--check-update", "--auto"]
+
+
+def start_update_check() -> subprocess.Popen:
+    """A short-lived separate process, so the watcher itself stays as small as it is."""
+    return subprocess.Popen(
+        update_check_command(), stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL,
+        cwd=_workdir(), env=_child_env(), creationflags=CREATE_NO_WINDOW,
+    )
+
+
 def watch() -> None:
     """Main loop: runs one bridge per supported player while that player is running."""
     rotate_log(DATA_DIR / "watcher.log")
@@ -245,6 +316,8 @@ def watch() -> None:
 
     players = enabled_players()
     procs: dict[str, subprocess.Popen | None] = {p: None for p in players}
+    updater: subprocess.Popen | None = None
+    next_update = time.time() + 60  # first check shortly after start, then every N hours
     stamp = lambda: time.strftime("%H:%M:%S")  # noqa: E731
     print(f"[{stamp()}] Watcher running. Waiting for: "
           + ", ".join(PLAYERS[p]["name"] for p in players))
@@ -254,7 +327,7 @@ def watch() -> None:
                 running = running_processes()
                 for p in players:
                     proc = procs[p]
-                    is_up = PLAYERS[p]["exe"] in running
+                    is_up = any(exe in running for exe in player_exes(p))
                     alive = proc is not None and proc.poll() is None
                     if is_up and not alive:
                         procs[p] = start_bridge(p)
@@ -263,6 +336,12 @@ def watch() -> None:
                         kill_tree(proc)
                         procs[p] = None
                         print(f"[{stamp()}] {PLAYERS[p]['name']} closed -> bridge stopped")
+                if time.time() >= next_update:
+                    cfg = load_config()
+                    hours = max(1.0, float(cfg.get("update_interval_hours", 24) or 24))
+                    next_update = time.time() + hours * 3600
+                    if cfg.get("check_updates", True) and (updater is None or updater.poll() is not None):
+                        updater = start_update_check()
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
             time.sleep(CHECK_INTERVAL)

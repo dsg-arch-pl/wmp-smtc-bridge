@@ -9,3 +9,9 @@ dist/
 self-test.txt
 uia_dump.txt
 error.log
+.pytest_cache/
+status.txt
+update.json
+update.log
+shortcuts.txt
+config.json

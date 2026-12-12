@@ -112,15 +112,18 @@ def shortcut_path(player: str) -> Path:
     return folder() / (_safe_filename(source_name(player)) + ".lnk")
 
 
-def _launch_command(player: str) -> tuple[str, str, str]:
-    """(target, arguments, working dir) of the shortcut: this program with --launch."""
+def _launch_command(player: str, player_exe: str | None) -> tuple[str, str, str]:
+    """(target, arguments, working dir) of the shortcut: this program with --launch.
+    The player's own path is passed along, so players unknown to the registry still open."""
+    extra = [player_exe] if player_exe else []
     if FROZEN:
         exe = Path(sys.executable).resolve()
-        return str(exe), f"--launch {player}", str(exe.parent)
+        return str(exe), subprocess.list2cmdline(["--launch", player, *extra]), str(exe.parent)
     here = Path(__file__).resolve().parent
     pyw = Path(sys.executable).with_name("pythonw.exe")
     py = pyw if pyw.exists() else Path(sys.executable)
-    return str(py), subprocess.list2cmdline([str(here / "main.py"), "--launch", player]), str(here)
+    return (str(py), subprocess.list2cmdline([str(here / "main.py"), "--launch", player, *extra]),
+            str(here))
 
 
 def create(player: str, player_exe: str | None = None) -> Path:
@@ -131,11 +134,12 @@ def create(player: str, player_exe: str | None = None) -> Path:
     for old in lnk.parent.glob("*.lnk"):
         if old != lnk and _app_id_guess(old) == player:
             old.unlink(missing_ok=True)
-    target, args, workdir = _launch_command(player)
+    player_exe = player_exe or find_player_exe(player)
+    target, args, workdir = _launch_command(player, player_exe)
     env = dict(os.environ,
                WMPB_CS=base64.b64encode(_CSHARP.encode("utf-8")).decode("ascii"),
                WMPB_LNK=str(lnk), WMPB_TARGET=target, WMPB_ARGS=args, WMPB_WORKDIR=workdir,
-               WMPB_ICON=player_exe or find_player_exe(player) or "",
+               WMPB_ICON=player_exe or "",
                WMPB_DESC=f"{PLAYERS[player]['name']} (WMP-SMTC Bridge)",
                WMPB_APPID=PLAYERS[player]["app_id"])
     subprocess.run(

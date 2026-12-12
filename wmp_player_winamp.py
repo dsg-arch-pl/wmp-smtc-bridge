@@ -1,5 +1,5 @@
 """
-Classic Winamp (2.x / 5.x) driver. Winamp has a documented message API (SDK wa_ipc.h),
+Classic Winamp (2.x / 5.x) and WACUP driver. Winamp has a documented message API (SDK wa_ipc.h),
 so no UI Automation and no mouse clicks are needed: state and exact seeking come
 straight from window messages. psutil, uiautomation and comtypes are not used.
 
@@ -14,7 +14,7 @@ import os
 from ctypes import wintypes
 from pathlib import Path
 
-from wmp_common import PLAYERS
+from wmp_common import PLAYERS, player_exes
 from wmp_media import AUDIO_EXTS
 
 WM_USER, WM_COMMAND = 0x400, 0x0111
@@ -34,13 +34,14 @@ PROCESS_VM_READ, PROCESS_QUERY_LIMITED = 0x0010, 0x1000
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
-user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
-user32.FindWindowW.restype = wintypes.HWND
+user32.IsWindow.argtypes = [wintypes.HWND]
 user32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
                                        wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
 user32.SendMessageTimeoutW.restype = wintypes.LPARAM
 user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+user32.FindWindowExW.restype = wintypes.HWND
 kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 kernel32.OpenProcess.restype = wintypes.HANDLE
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -54,12 +55,14 @@ kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD,
 class Driver:
     """Interface used by wmp_smtc_bridge: poll() / command() / seek()."""
 
-    player = "winamp"
     SMTC_FALLBACK = False
     DEBOUNCE = 1
-    EXE_NAME = PLAYERS["winamp"]["exe"]
+    CAN_SEEK = True
 
-    def __init__(self) -> None:
+    def __init__(self, player: str = "winamp") -> None:
+        self.player = player
+        self._class = PLAYERS[player]["window_class"]
+        self._exes = set(player_exes(player))
         self.duration = 0.0  # unused: Winamp reports the length itself
         self._hwnd = 0
         self._proc = None
@@ -68,8 +71,38 @@ class Driver:
         self._exists: dict[str, bool] = {}
 
     # ------------------------------------------------------------ plumbing
+    @staticmethod
+    def _image_name(hwnd: int) -> str:
+        """File name of the executable that owns a window (lower case)."""
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        h = kernel32.OpenProcess(PROCESS_QUERY_LIMITED, False, pid.value)
+        if not h:
+            return ""
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wintypes.DWORD(1024)
+            if kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                return os.path.basename(buf.value).lower()
+            return ""
+        finally:
+            kernel32.CloseHandle(h)
+
+    def _locate(self) -> int:
+        """Winamp, WACUP and other Winamp-compatible players share one window class:
+        pick the window that belongs to THIS player's executable."""
+        if self._hwnd and user32.IsWindow(self._hwnd):
+            return self._hwnd
+        hwnd = None
+        while True:
+            hwnd = user32.FindWindowExW(None, hwnd, self._class, None)
+            if not hwnd:
+                return 0
+            if self._image_name(hwnd) in self._exes:
+                return hwnd
+
     def _find(self) -> int:
-        hwnd = user32.FindWindowW(PLAYERS["winamp"]["window_class"], None) or 0
+        hwnd = self._locate()
         if hwnd != self._hwnd:
             self._close()
             self._hwnd = hwnd

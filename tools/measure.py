@@ -25,20 +25,36 @@ def exe_size(path: Path) -> str:
 
 
 def rows():
+    """Only processes that belong to this program; the window itself is left out."""
+    import os
+
     out = []
+    me = os.getpid()
     for p in psutil.process_iter(["pid", "name", "cmdline", "memory_info", "ppid"]):
         try:
-            if (p.info["name"] or "").lower() not in NAMES:
+            if p.info["pid"] == me or (p.info["name"] or "").lower() not in NAMES:
                 continue
             cl = " ".join(p.info["cmdline"] or [])
-            if "wmp-smtc-bridge" not in cl.lower() and "wmp_" not in cl.lower() and "main.py" not in cl.lower():
+            low = cl.lower()
+            if "measure.py" in low:
                 continue
-            role = ("bridge " + cl.split("--player")[-1].strip() if "--player" in cl
-                    else "bridge " + cl.split("--bridge")[-1].strip() if "--bridge" in cl
-                    else "watcher" if "--watch" in cl or "wmp_watcher" in cl else "other")
+            if "--player" in cl:
+                role = "bridge " + cl.split("--player")[-1].split()[0]
+            elif "--bridge" in cl:
+                parts = cl.split("--bridge")[-1].split()
+                role = "bridge " + (parts[0] if parts else "(auto)")
+            elif "--watch" in cl or "wmp_watcher" in low:
+                role = "watcher"
+            elif "--check-update" in cl:
+                role = "update check"
+            elif p.info["name"].lower() == "wmp-smtc-bridge.exe":
+                role = "exe (other: dialog or the onefile bootloader)"
+            else:
+                continue  # an unrelated python.exe
             mi = p.info["memory_info"]
-            out.append((p.info["pid"], p.info["ppid"], role, f"{mi.rss / 1024 / 1024:.1f}", f"{mi.private / 1024 / 1024:.1f}"
-                        if hasattr(mi, "private") else "-"))
+            private = getattr(mi, "private", None)
+            out.append((p.info["pid"], p.info["ppid"], role, mi.rss / 1024 / 1024,
+                        private / 1024 / 1024 if private else 0.0))
         except (psutil.Error, OSError):
             pass
     return out
@@ -64,12 +80,10 @@ def main() -> None:
         tree.delete(*tree.get_children())
         data = rows()
         for r in data:
-            tree.insert("", "end", values=r)
-        try:
-            total.set(f"Sum of working sets: {sum(float(r[3]) for r in data):.1f} MB "
-                      "(a onefile exe counts twice: bootloader + program)")
-        except ValueError:
-            total.set("")
+            tree.insert("", "end", values=(r[0], r[1], r[2], f"{r[3]:.1f}", f"{r[4]:.1f}"))
+        total.set(f"Sum: working sets {sum(r[3] for r in data):.1f} MB, "
+                  f"private memory {sum(r[4] for r in data):.1f} MB "
+                  "(a onefile exe is two processes: bootloader + program)")
         win.after(3000, refresh)
 
     ttk.Button(win, text="Refresh", command=refresh).pack(pady=6)
