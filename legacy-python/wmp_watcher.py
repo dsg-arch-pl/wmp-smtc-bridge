@@ -132,7 +132,7 @@ def register_uninstall_entry() -> bool:
     try:
         import winreg
 
-        icon = (sys.executable if FROZEN else str(HERE / "assets" / "icon.ico"))
+        icon = (sys.executable if FROZEN else str(HERE.parent / "assets" / "icon.ico"))
         try:
             size_kb = int(Path(sys.executable).stat().st_size / 1024) if FROZEN else 0
         except OSError:

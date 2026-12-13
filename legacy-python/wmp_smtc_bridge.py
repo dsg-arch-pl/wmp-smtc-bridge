@@ -308,7 +308,7 @@ async def main(player: str) -> None:
             if key:
                 print("Status:", "stopped" if stopped else "playing" if playing else "paused")
 
-        if key:
+        if key and info["duration"] > 0:  # unknown length: no timeline (a full bar would be misleading)
             update_timeline(smtc, pos, info["duration"], driver.CAN_SEEK)
 
         await asyncio.sleep(POLL_INTERVAL)

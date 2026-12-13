@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.0-beta.1 - 2026-12-13
+
+The program is rewritten natively: plain C++ on the Windows API (C++/WinRT for SMTC), in `native/`. The Python version (1.x) moved to `legacy-python/` and stays available in the 1.x releases.
+
+### Why
+- **Memory:** watcher under 1 MB, a Winamp bridge about 12 MB (Python 1.2.0: about 15 MB and 28 MB private memory).
+- **One small native exe** instead of a 26.7 MB self-extracting PyInstaller package: starts at once, nothing is unpacked, no packer for antivirus programs to flag, no runtime or packages bundled.
+- Tags and cover art come from Windows itself (no tag library), the update check uses WinHTTP.
+
+### Same as 1.3
+- Winamp, WACUP, Windows Media Player, foobar2000, MusicBee, XMPlay and `custom_players`, each with its own SMTC source and Start menu shortcut; update check; Settings > Apps entry and confirmed uninstall (with optional deletion of the exe and data); `--status`, `--open-config`, `--check-update`, `--dump-ui`; Polish and English dialogs.
+- **Compatible settings:** the same `config.json` and data folder as 1.x. `title_regex` / `paused_regex` keep the Python syntax (`(?P<name>...)`, a leading `(?i)`), translated for `std::regex`.
+- Upgrading from 1.x: double-click the new exe and choose *repair*; it ends the old processes (same file name), takes over autostart, the Apps entry and the shortcuts.
+
+### Better
+- Winamp / WACUP: the window of the right executable is picked, so Winamp and WACUP can run side by side.
+- WMP: UI Automation scans of the window texts are bounded (depth, number of elements, time) and run only while the track is unknown, so WMP is not slowed down; the log line `WMP UI: ...` says which controls were found.
+- No progress bar is published when the length of the track is unknown (a bar that is always full was misleading). Also fixed in `legacy-python/`.
+- `--status` lists the audio files each running player holds open; `--self-test` checks the open-files API and the title patterns.
+- Unit tests of the platform-independent core (track selector, title patterns, player table, JSON, versions) run on Linux in CI on every push.
+
+### Known issues
+- Winamp and WACUP are the tested paths. Windows Media Player and the generic players (foobar2000, MusicBee, XMPlay) are new code being verified on real installations.
+- Generic players: estimated position, no seeking, cover art only when the playing file can be identified.
+
+### Repository
+- `native/` is the program, `legacy-python/` the 1.x sources, `docs/` the pictures, `tools/` the picture generators. Tags `v2.*` are built by *Build native (C++)*, tags `v1.*` by *Build Python exe (legacy 1.x)*.
+
 ## 1.3.0 - 2026-12-12
 
 ### Added

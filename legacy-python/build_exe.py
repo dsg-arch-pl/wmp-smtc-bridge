@@ -6,7 +6,7 @@ Builds dist/wmp-smtc-bridge.exe with PyInstaller. Run on Windows:
     python build_exe.py --onedir   # folder build: starts faster, fewer antivirus false positives
     python build_exe.py --report   # print the size of the result afterwards
 
-An optional assets/icon.ico is used as the exe icon.
+The shared ../assets/icon.ico is used as the exe icon.
 """
 import subprocess
 import sys
@@ -55,7 +55,7 @@ def main() -> int:
         "--specpath", str(ROOT / "build"),
         "--paths", str(ROOT),
     ]
-    icon = ROOT / "assets" / "icon.ico"
+    icon = ROOT.parent / "assets" / "icon.ico"
     if icon.exists():
         cmd += ["--icon", str(icon)]
     for pkg in COLLECT_ALL:
