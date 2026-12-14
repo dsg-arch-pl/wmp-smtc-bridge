@@ -208,7 +208,7 @@ albo otwórz folder `native` w Visual Studio (*Plik → Otwórz → Folder*) i z
 `ctest --test-dir native\build -C Release` uruchamia testy jednostkowe rdzenia niezależnego od platformy; budują się i przechodzą także na Linuksie (`cmake -S native -B build && cmake --build build && ctest --test-dir build`). `python tools/measure.py` otwiera małe okno z rozmiarem exe i pamięcią działających procesów. Więcej w [`native/README.md`](native/README.md) i [`RELEASING.md`](RELEASING.md).
 
 ```
-native/          program (C++17, C++/WinRT, API Windows)
+native/          program (C++20, C++/WinRT, API Windows)
 legacy-python/   wersja Pythonowa 1.x (dla porównania i dla linii 1.x)
 docs/            grafiki; tools/ je odtwarza (make_icon, make_overview, make_diagram)
 assets/          ikona

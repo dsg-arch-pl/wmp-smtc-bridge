@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(wmp_smtc_bridge_native LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+# C++20: C++/WinRT then uses the standard <coroutine>. In C++17 mode it falls back to <experimental/coroutine>,
+# which recent MSVC versions reject outright (error STL1011).
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -51,7 +53,8 @@ if(WIN32)
     src/watcher.cpp
     "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
   target_link_libraries(wmp-smtc-bridge PRIVATE wmpb_util windowsapp shell32 ole32 oleaut32 user32 advapi32 shlwapi winhttp)
-  target_compile_definitions(wmp-smtc-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_compile_definitions(wmp-smtc-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
+    _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)  # safety net should a header still ask for the old one
   if(WMPB_FINAL)
     target_compile_definitions(wmp-smtc-bridge PRIVATE WMPB_FINAL)
   endif()

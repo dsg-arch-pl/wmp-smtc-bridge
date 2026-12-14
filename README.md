@@ -208,7 +208,7 @@ or open the `native` folder in Visual Studio (*File → Open → Folder*) and bu
 `ctest --test-dir native\build -C Release` runs the unit tests of the platform-independent core; they also build and run on Linux (`cmake -S native -B build && cmake --build build && ctest --test-dir build`). `python tools/measure.py` opens a small window with the exe size and the memory of the running processes. More in [`native/README.md`](native/README.md) and [`RELEASING.md`](RELEASING.md).
 
 ```
-native/          the program (C++17, C++/WinRT, Windows API)
+native/          the program (C++20, C++/WinRT, Windows API)
 legacy-python/   the Python version 1.x (kept for reference and for the 1.x line)
 docs/            pictures; tools/ regenerates them (make_icon, make_overview, make_diagram)
 assets/          the icon
