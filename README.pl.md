@@ -51,7 +51,7 @@ Do tego: dokładne przewijanie w Winampie i WACUP, czytnik Windows Media Playera
 | **Winamp** 2.x / 5.x | API komunikatów Winampa | dokładna pozycja, dokładne przewijanie | przetestowany z 2.9x |
 | **WACUP** | to samo API komunikatów co Winamp | dokładna pozycja, dokładne przewijanie | ten sam kod co Winamp, opinie mile widziane |
 | **Windows Media Player** (starszy) | UI Automation + otwarte pliki | prawdziwa pozycja, przybliżone przewijanie (klik w pasek) | nowość w 2.0, w trakcie weryfikacji |
-| **foobar2000**, **MusicBee**, **XMPlay** | tytuł okna + otwarte pliki, przyciski przez wiersz poleceń / polecenia multimedialne | pozycja szacowana, **bez przewijania**, pauza z tytułu | eksperymentalne: formaty tytułów bywają różne |
+| **foobar2000**, **MusicBee**, **XMPlay** | tytuł okna + otwarte pliki, play / pauza z sesji audio Windows, przyciski przez wiersz poleceń / polecenia multimedialne | pozycja szacowana, **bez przewijania** | eksperymentalne: formaty tytułów bywają różne |
 | własny odtwarzacz | ten sam tryb generyczny, zdefiniowany w `config.json` | jak wyżej | patrz *Konfiguracja* |
 
 Niektóre wersje (albo wtyczki) foobar2000, MusicBee i AIMP same publikują SMTC; tryb generyczny jest dla tych, które tego nie potrafią. Tryb generyczny nie może zapytać odtwarzacza, co robi, więc pracuje na tytule okna; jeśli tytuł Twojego odtwarzacza wygląda inaczej niż w ustawieniu wbudowanym, uruchom `wmp-smtc-bridge.exe --status` (wypisuje widziane tytuły okien) i popraw `title_regex`.
@@ -100,7 +100,8 @@ Exe nie ma własnego okna konsoli; `--version`, `--help` i `--self-test` wypisuj
 4. **Inne odtwarzacze:** mostek czyta tytuł głównego okna wyrażeniem regularnym, szuka pliku audio wśród plików otwartych przez proces (ten sam selektor co dla WMP) i szacuje pozycję. Przyciski idą przez wiersz poleceń odtwarzacza albo `WM_APPCOMMAND`.
 5. Tagi, długość i okładka pochodzą od samego Windows (właściwości muzyczne i miniatura pliku).
 6. Dane są publikowane przez sesję SMTC obiektu `MediaPlayer` pod własnym AppUserModelID. Nazwę pokazywaną w Windows 11 system bierze ze **skrótu w menu Start** z tym identyfikatorem (nazwa jest też zapisywana w rejestrze dla aplikacji, które ją czytają).
-7. Polecenia z SMTC wracają do odtwarzacza: `WM_APPCOMMAND` (WMP, generyczne) albo `WM_COMMAND` / IPC (Winamp). Gdy długość utworu jest nieznana, nie jest publikowany żaden pasek postępu zamiast wprowadzającego w błąd.
+7. Play / pauza jest czytana z kontrolek odtwarzacza, a gdy się ich nie da odczytać, z **sesji audio**, którą Windows prowadzi dla odtwarzacza (aktywna sesja oznacza, że gra dźwięk).
+8. Polecenia z SMTC wracają do odtwarzacza: `WM_APPCOMMAND` (WMP, generyczne) albo `WM_COMMAND` / IPC (Winamp). Gdy długość utworu jest nieznana, nie jest publikowany żaden pasek postępu zamiast wprowadzającego w błąd.
 
 ## Konfiguracja
 
@@ -163,8 +164,8 @@ Ten sam zrzut jest najlepszym zgłoszeniem błędu, gdy mostek nie reaguje w jak
 
 - **„Nieznana aplikacja" w panelu multimediów Windows 11:** nazwa pochodzi ze skrótu w menu Start w folderze *WMP-SMTC Bridge*. Sprawdź, czy skrót istnieje (dwukrotne kliknięcie exe → *napraw* tworzy go ponownie), potem zamknij i otwórz odtwarzacz. Windows może potrzebować minuty albo ponownego zalogowania, żeby zauważyć nowy skrót.
 - **Odtwarzacz nie jest obsługiwany przez watchera:** wykonaj `--status`. Pokazuje, czy odtwarzacz jest widziany jako uruchomiony, jakie pliki audio ma otwarte i ostatnie linie logów.
-- **WMP: brak postępu, zły stan odtwarzania albo zły utwór:** zobacz linię `WMP UI: …` w `bridge.log` (mówi, które kontrolki zostały znalezione). Jeśli suwak przewijania albo grupa przycisków mają *NO*, Twój WMP używa innych nazw w interfejsie: patrz *Inne języki i widoki WMP*.
-- **foobar2000 / MusicBee / XMPlay / własny odtwarzacz nie pokazuje utworu, okładki albo zły stan:** wykonaj `--status` i zobacz linie *window title seen* oraz *open audio files*. Popraw `title_regex` / `paused_regex` (patrz wyżej). Pauza jest zgadywana z tytułu, więc jeśli się da, pokaż w nim słowo *paused*. Bez rozpoznanego pliku nie ma okładki ani paska postępu.
+- **WMP: brak postępu, zły stan odtwarzania albo zły utwór:** zobacz linie `WMP UI: …` w `bridge.log` (mówią, które kontrolki zostały znalezione i dlaczego któraś zniknęła). WMP chowa lub przebudowuje dolny pasek (suwak i przyciski) w niektórych widokach i po zminimalizowaniu okna; wtedy przewijanie jest niedostępne, dopóki pasek nie wróci, ale stan play / pauza nadal działa, bo jest też czytany z sesji audio Windows. Jeśli kontrolka ma *NO*, choć jest widoczna, Twój WMP używa innych nazw w interfejsie: patrz *Inne języki i widoki WMP*.
+- **foobar2000 / MusicBee / XMPlay / własny odtwarzacz nie pokazuje utworu, okładki albo zły stan:** wykonaj `--status` i zobacz linie *window title seen* oraz *open audio files*. Popraw `title_regex` / `paused_regex` (patrz wyżej). Play / pauza jest brana z sesji audio odtwarzacza w Windows (oraz z tytułu, jeśli wzorzec zna `paused`). Bez rozpoznanego pliku nie ma okładki ani paska postępu.
 - **Exe nie robi nic widocznego:** to normalne, działa w tle. Zajrzyj do `status.txt` (`--status`) i do logów.
 
 ## Znane problemy

@@ -1,5 +1,6 @@
 #include "generic.h"
 
+#include "audio.h"
 #include "media.h"
 #include "openfiles.h"
 
@@ -75,7 +76,8 @@ GenericDriver::GenericDriver(const Player& player)
 
 PlayerState GenericDriver::Poll() {
     PlayerState s;
-    s.present = !PidsOfExes(player_.exes).empty();
+    std::vector<DWORD> pids = PidsOfExes(player_.exes);
+    s.present = !pids.empty();
     if (!s.present) return s;
 
     ParsedTitle info;
@@ -98,7 +100,8 @@ PlayerState GenericDriver::Poll() {
     s.file = selector_.Update(OpenAudioFiles(player_.exes), info.text, -1, now, extra);
     s.title = info.text;
     s.key = L"text:" + info.text;
-    s.playing = !info.paused;
+    s.playing = !info.paused;  // the title says "paused" (if the pattern knows how)...
+    if (GetAudioState(pids) == AudioState::Idle) s.playing = false;  // ...and Windows says nothing is playing
     s.stopped = false;
     return s;
 }

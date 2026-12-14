@@ -9,6 +9,7 @@
 
 #include <winrt/base.h>
 
+#include "audio.h"
 #include "media.h"
 #include "openfiles.h"
 
@@ -157,15 +158,29 @@ public:
     // Value of an element with the Value pattern ("" on failure, ok = false).
     std::wstring Value(const Elem& e, bool& ok) {
         ok = false;
+        lastError_ = S_OK;
         winrt::com_ptr<IUnknown> unk;
-        if (FAILED(e->GetCurrentPattern(UIA_ValuePatternId, unk.put())) || !unk) return std::wstring();
+        HRESULT hr = e->GetCurrentPattern(UIA_ValuePatternId, unk.put());
+        if (FAILED(hr) || !unk) {
+            lastError_ = FAILED(hr) ? hr : E_FAIL;
+            return std::wstring();
+        }
         auto vp = unk.try_as<IUIAutomationValuePattern>();
-        if (!vp) return std::wstring();
+        if (!vp) {
+            lastError_ = E_NOINTERFACE;
+            return std::wstring();
+        }
         BSTR b = nullptr;
-        if (FAILED(vp->get_CurrentValue(&b))) return std::wstring();
+        hr = vp->get_CurrentValue(&b);
+        if (FAILED(hr)) {
+            lastError_ = hr;
+            return std::wstring();
+        }
         ok = true;
         return TakeBstr(b);
     }
+
+    HRESULT LastError() const { return lastError_; }
 
     // One bounded walk that fills in whatever is still missing (and collects the window texts if asked).
     void Scan(const Elem& root, Targets& t) {
@@ -289,6 +304,7 @@ private:
         }
     }
 
+    HRESULT lastError_ = S_OK;
     winrt::com_ptr<IUIAutomation> uia_;
     winrt::com_ptr<IUIAutomationTreeWalker> walker_;
     winrt::com_ptr<IUIAutomationCacheRequest> cache_;
@@ -411,15 +427,26 @@ void WmpDriver::UiThread() {
                         bool ok = false;
                         if (seek) {
                             st.position = ParseSeconds(uia.Value(seek, ok));
-                            if (!ok) seek = nullptr;
+                            if (!ok) {  // the slider is gone (WMP hides or rebuilds its bottom bar): look for it again
+                                Logf(L"WMP UI: the seek slider stopped answering (0x%08X)%s", static_cast<unsigned>(uia.LastError()),
+                                     IsIconic(hwnd) ? L"; the WMP window is minimized" : L"");
+                                seek = nullptr;
+                                fruitless = 0;
+                            }
                         }
                         if (st.position < 0 && posbox) {
                             st.position = ParseSeconds(uia.Value(posbox, ok));
-                            if (!ok) posbox = nullptr;
+                            if (!ok) {
+                                posbox = nullptr;
+                                fruitless = 0;
+                            }
                         }
                         if (meta) {
                             st.metadata = uia.Value(meta, ok);
-                            if (!ok) meta = nullptr;
+                            if (!ok) {
+                                meta = nullptr;
+                                fruitless = 0;
+                            }
                         }
                         if (meta) texts.clear();
                         st.texts = texts;
@@ -432,12 +459,17 @@ void WmpDriver::UiThread() {
                             }
                             if (pausable) { st.playKnown = true; st.playing = true; }
                             else if (playable) { st.playKnown = true; st.playing = false; }
+                            else if (names.empty()) {  // the group has no children any more: it is a stale element
+                                group = nullptr;
+                                fruitless = 0;
+                            }
                         }
                         {   // what was found, logged whenever it changes (this is what to look at if WMP is not followed)
                             std::wstring found = std::wstring(L"seek slider ") + (seek ? L"yes" : L"NO") + L", position box " +
                                 (posbox ? L"yes" : L"NO") + L", metadata box " + (meta ? L"yes" : L"no") +
                                 L", transport group " + (group ? L"yes" : L"NO") + L", play state " +
-                                (st.playKnown ? (st.playing ? L"playing" : L"paused") : L"unknown");
+                                (st.playKnown ? (st.playing ? L"playing" : L"paused") : L"unknown") +
+                                (IsIconic(hwnd) ? L", window minimized" : L"");
                             if (found != lastFound) {
                                 lastFound = found;
                                 Logf(L"WMP UI: %s", found.c_str());
@@ -473,7 +505,8 @@ void WmpDriver::UiThread() {
 
 PlayerState WmpDriver::Poll() {
     PlayerState s;
-    s.present = !PidsOfExes(player_.exes).empty();
+    std::vector<DWORD> pids = PidsOfExes(player_.exes);
+    s.present = !pids.empty();
     if (!s.present) return s;
     Snapshot st = GetSnapshot();
     double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count();
@@ -488,6 +521,13 @@ PlayerState WmpDriver::Poll() {
     }
     s.playKnown = st.playKnown;
     s.playing = st.playing;
+    if (!s.playKnown) {  // the transport buttons cannot be read: ask Windows whether WMP is making sound
+        AudioState audio = GetAudioState(pids);
+        if (audio != AudioState::Unknown) {
+            s.playKnown = true;
+            s.playing = audio == AudioState::Playing;
+        }
+    }
     s.stopped = false;
     s.position = st.position;
     return s;

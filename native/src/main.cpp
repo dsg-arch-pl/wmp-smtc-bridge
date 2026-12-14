@@ -12,6 +12,7 @@
 #include <winrt/base.h>
 
 #include "bridge.h"
+#include "audio.h"
 #include "install.h"
 #include "openfiles.h"
 #include "players.h"
@@ -122,6 +123,10 @@ int DoSelfTest() {
     }
     check(L"title patterns of the generic players", patterns);
     check(L"open-files API (handle table)", OpenFilesApiWorks());
+    {   // must not fail or crash even when the process has no audio session
+        AudioState a = GetAudioState({GetCurrentProcessId()});
+        check(L"audio sessions API", a == AudioState::Unknown || a == AudioState::Idle || a == AudioState::Playing);
+    }
     check(L"all built-in players have a driver", FindPlayer("wmp") && FindPlayer("foobar2000") && FindPlayer("xmplay"));
     check(L"language detection", UiLanguage() == L"pl" || UiLanguage() == L"en");
     check(L"texts", !Tr("installed").empty() && Tr("installed").find(L"{app}") == std::wstring::npos);

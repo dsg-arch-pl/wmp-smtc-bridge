@@ -21,6 +21,8 @@ The program is rewritten natively: plain C++ on the Windows API (C++/WinRT for S
 - `--status` lists the audio files each running player holds open; `--self-test` checks the open-files API and the title patterns.
 - Unit tests of the platform-independent core (track selector, title patterns, player table, JSON, versions) run on Linux in CI on every push.
 
+- **Play / pause from Windows' audio session** (a player that makes sound has an active session): used for WMP when its transport buttons cannot be read (WMP hides or rebuilds its bottom bar) and for the generic players together with the title. Lost UI elements are dropped and searched for again; the log says why (`WMP UI: the seek slider stopped answering (0x...)`, minimized window).
+
 ### Known issues
 - Winamp and WACUP are the tested paths. Windows Media Player and the generic players (foobar2000, MusicBee, XMPlay) are new code being verified on real installations.
 - Generic players: estimated position, no seeking, cover art only when the playing file can be identified.

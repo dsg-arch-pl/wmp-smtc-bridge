@@ -38,6 +38,7 @@ if(WIN32)
     src/players.cpp
     src/winamp.cpp
     src/openfiles.cpp
+    src/audio.cpp
     src/generic.cpp
     src/wmp.cpp
     src/driver.cpp

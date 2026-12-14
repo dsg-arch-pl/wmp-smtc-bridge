@@ -6,6 +6,7 @@
 
 #include <string>
 #include <vector>
+#include "audio.h"
 #include "generic.h"
 #include "install.h"
 #include "openfiles.h"
@@ -87,6 +88,9 @@ void ShowStatus() {
                L"; source name '" + SourceName(p) + L"', Start menu shortcut " + (lnk ? L"yes" : L"no") + L"\n";
         if (up) {
             std::vector<std::wstring> files = OpenAudioFiles(p.exes);
+            AudioState audio = GetAudioState(PidsOfExes(p.exes));
+            out += std::wstring(L"      audio session: ") +
+                   (audio == AudioState::Playing ? L"active (playing)" : audio == AudioState::Idle ? L"idle (paused or stopped)" : L"none") + L"\n";
             out += L"      open audio files: " + std::to_wstring(files.size()) + L"\n";
             for (size_t i = 0; i < files.size() && i < 12; ++i) out += L"        " + files[i] + L"\n";
         }

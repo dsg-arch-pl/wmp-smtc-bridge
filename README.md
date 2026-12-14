@@ -51,7 +51,7 @@ More that comes with it: exact seeking in Winamp and WACUP, a Windows Media Play
 | **Winamp** 2.x / 5.x | Winamp message API | exact position, exact seeking | tested with 2.9x |
 | **WACUP** | the same message API as Winamp | exact position, exact seeking | same code as Winamp, feedback welcome |
 | **Windows Media Player** (legacy) | UI Automation + open files | real position, approximate seeking (click on the bar) | new in 2.0, being verified |
-| **foobar2000**, **MusicBee**, **XMPlay** | window title + open files, buttons through the command line / media commands | estimated position, **no seeking**, pause read from the title | experimental: title formats differ between versions |
+| **foobar2000**, **MusicBee**, **XMPlay** | window title + open files, play / pause from Windows' audio session, buttons through the command line / media commands | estimated position, **no seeking** | experimental: title formats differ between versions |
 | your own player | the same generic mode, defined in `config.json` | as above | see *Configuration* |
 
 Some versions (or plugins) of foobar2000, MusicBee and AIMP can publish SMTC themselves; the generic mode is for the ones that cannot. The generic mode cannot ask the player what it is doing, so it works from the window title; if your player's title looks different from the preset, run `wmp-smtc-bridge.exe --status` (it lists the window titles it sees) and adjust `title_regex`.
@@ -100,7 +100,8 @@ The exe has no console window; `--version`, `--help` and `--self-test` print int
 4. **Other players:** the bridge reads the main window title with a regular expression, finds the audio file among the files the process has open (the same selector as for WMP) and estimates the position. Buttons go through the player's command line or `WM_APPCOMMAND`.
 5. Tags, length and cover art come from Windows itself (music properties and thumbnails of the file).
 6. The data is published through a `MediaPlayer`'s SMTC session under its own AppUserModelID. The name Windows 11 shows is taken from a **Start menu shortcut** carrying that ID (the registry `DisplayName` is also set for apps that read it).
-7. Commands from SMTC go back to the player: `WM_APPCOMMAND` (WMP, generic) or `WM_COMMAND` / IPC (Winamp). When the length of the track is unknown, no progress bar is published rather than a misleading one.
+7. Play / pause is read from the player's controls and, when they cannot be read, from the **audio session** Windows keeps for the player (an active session means sound is playing).
+8. Commands from SMTC go back to the player: `WM_APPCOMMAND` (WMP, generic) or `WM_COMMAND` / IPC (Winamp). When the length of the track is unknown, no progress bar is published rather than a misleading one.
 
 ## Configuration
 
@@ -163,8 +164,8 @@ The same dump is the best bug report if the bridge does not react in some WMP vi
 
 - **"Unknown app" in the Windows 11 media flyout:** the name comes from the Start menu shortcut in the folder *WMP-SMTC Bridge*. Check that it exists (double-click the exe → *repair* recreates it), then close and reopen the player. Windows may need a minute, or a sign-out, to pick up a new shortcut.
 - **A player is not followed:** run `--status`. It shows whether the player is seen as running, which audio files it holds open and the recent log lines.
-- **WMP: no progress, wrong play state or wrong track:** look at the line `WMP UI: …` in `bridge.log` (it says which controls were found). If the seek slider or the transport group is *NO*, your WMP uses other UI names: see *Other WMP languages and views*.
-- **foobar2000 / MusicBee / XMPlay / custom player shows no track, no cover or the wrong state:** run `--status` and look at the *window title seen* and *open audio files* lines. Adjust `title_regex` / `paused_regex` (see above). Pause is guessed from the title, so show *paused* in it if you can. Without an identified file there is no cover art and no progress bar.
+- **WMP: no progress, wrong play state or wrong track:** look at the lines `WMP UI: …` in `bridge.log` (they say which controls were found and why one was lost). WMP hides or rebuilds its bottom bar (seek slider and buttons) in some views and when the window is minimized; then seeking is unavailable until the bar is back, but the play / pause state keeps working because it is also read from Windows' audio session. If a control stays *NO* while it is visible, your WMP uses other UI names: see *Other WMP languages and views*.
+- **foobar2000 / MusicBee / XMPlay / custom player shows no track, no cover or the wrong state:** run `--status` and look at the *window title seen* and *open audio files* lines. Adjust `title_regex` / `paused_regex` (see above). Play / pause is taken from Windows' audio session of the player (and from the title if the pattern knows `paused`). Without an identified file there is no cover art and no progress bar.
 - **The exe does nothing visible:** that is normal, it runs in the background. Check `status.txt` (`--status`) and the logs.
 
 ## Known issues
