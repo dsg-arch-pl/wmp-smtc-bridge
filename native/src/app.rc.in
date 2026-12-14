@@ -1,6 +1,6 @@
 #include <windows.h>
 
-1 ICON "../../assets/icon.ico"
+1 ICON "@WMPB_ICON_PATH@"
 
 1 VERSIONINFO
 FILEVERSION 2,0,0,3

@@ -6,7 +6,7 @@ The program is rewritten natively: plain C++ on the Windows API (C++/WinRT for S
 
 ### Why
 - **Memory:** watcher under 1 MB, a Winamp bridge about 12 MB (Python 1.2.0: about 15 MB and 28 MB private memory).
-- **One small native exe** instead of a 26.7 MB self-extracting PyInstaller package: starts at once, nothing is unpacked, no packer for antivirus programs to flag, no runtime or packages bundled.
+- **One native exe of about 2.4 MB** instead of a 26.7 MB self-extracting PyInstaller package: starts at once, nothing is unpacked, no packer for antivirus programs to flag, no runtime or packages bundled.
 - Tags and cover art come from Windows itself (no tag library), the update check uses WinHTTP.
 
 ### Same as 1.3
@@ -16,7 +16,7 @@ The program is rewritten natively: plain C++ on the Windows API (C++/WinRT for S
 
 ### Better
 - Winamp / WACUP: the window of the right executable is picked, so Winamp and WACUP can run side by side.
-- WMP: UI Automation scans of the window texts are bounded (depth, number of elements, time) and run only while the track is unknown, so WMP is not slowed down; the log line `WMP UI: ...` says which controls were found.
+- WMP: controls are found by walking the **control view** of the UI Automation tree (as the Python version did), in one bounded walk (depth, number of elements, time) that is repeated only while something is missing; the transport buttons are read through the same view, so the play / pause state works. The texts of the window are collected in the same walk and only while the track is unknown, so WMP is not slowed down. The log line `WMP UI: ...` says which controls were found; `--dump-ui` writes the tree.
 - No progress bar is published when the length of the track is unknown (a bar that is always full was misleading). Also fixed in `legacy-python/`.
 - `--status` lists the audio files each running player holds open; `--self-test` checks the open-files API and the title patterns.
 - Unit tests of the platform-independent core (track selector, title patterns, player table, JSON, versions) run on Linux in CI on every push.

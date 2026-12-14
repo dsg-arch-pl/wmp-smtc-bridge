@@ -1,10 +1,10 @@
 @echo off
-rem Builds the native WMP-SMTC Bridge with CMake and Visual Studio 2022 (Release, x64).
+rem Builds the native WMP-SMTC Bridge with CMake and the installed Visual Studio (Release, x64).
 rem Run from a "x64 Native Tools Command Prompt for VS 2022" or any prompt where cmake is on PATH.
 rem Alternative without any prompt: Visual Studio -> File -> Open -> Folder... -> this "native" folder.
 setlocal
 cd /d "%~dp0"
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64 || goto :fail
+cmake -S . -B build -A x64 || goto :fail
 cmake --build build --config Release || goto :fail
 echo.
 echo Built: %~dp0build\Release\wmp-smtc-bridge.exe

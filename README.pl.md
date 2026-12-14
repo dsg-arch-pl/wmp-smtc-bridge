@@ -21,7 +21,7 @@ Stare odtwarzacze nie dają Windowsowi nic albo tylko pustą, automatycznie wyge
 | Pamięć, watcher | ok. 15 MB prywatnej (30 MB working set) | **poniżej 1 MB** |
 | Pamięć, jeden mostek (Winamp) | ok. 28 MB prywatnej (60 MB working set) | **ok. 12 MB** |
 | Razem z działającym Winampem | ok. 43 MB prywatnej (ok. 90 MB working set) | **ok. 13 MB** |
-| Plik | 26,7 MB, samorozpakowująca się paczka PyInstallera | **jeden mały natywny exe** (dokładny rozmiar na stronie wydania) |
+| Plik | 26,7 MB, samorozpakowująca się paczka PyInstallera | **jeden natywny exe, ok. 2,4 MB** |
 | Start | za każdym razem rozpakowuje się do folderu tymczasowego | **startuje od razu**, nic się nie rozpakowuje |
 | Antywirus | spakowane programy Pythona bywają oznaczane | zwykły kod natywny, **bez pakera** |
 | Zależności | środowisko Pythona i ok. dziesięć pakietów w środku | **żadnych**: statyczne środowisko C, tylko własne komponenty Windows |

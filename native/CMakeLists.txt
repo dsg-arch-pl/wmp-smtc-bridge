@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 option(WMPB_FINAL "Release build: no '-native' suffix on the data folder, mutexes and shortcuts" OFF)
 
 if(MSVC)
@@ -24,6 +28,10 @@ add_test(NAME util_tests COMMAND util_tests)
 
 # ---- the program (Windows only)
 if(WIN32)
+  # the resource script gets the absolute path of the icon, so it builds the same with Visual Studio and Ninja
+  get_filename_component(WMPB_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icon.ico" ABSOLUTE)
+  configure_file(src/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+
   add_executable(wmp-smtc-bridge WIN32
     src/main.cpp
     src/common.cpp
@@ -40,7 +48,7 @@ if(WIN32)
     src/shortcuts.cpp
     src/install.cpp
     src/watcher.cpp
-    src/app.rc)
+    "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
   target_link_libraries(wmp-smtc-bridge PRIVATE wmpb_util windowsapp shell32 ole32 oleaut32 user32 advapi32 shlwapi winhttp)
   target_compile_definitions(wmp-smtc-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   if(WMPB_FINAL)

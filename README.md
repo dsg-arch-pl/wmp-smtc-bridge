@@ -21,7 +21,7 @@ Old players give Windows nothing, or an empty auto-generated media session (it e
 | Memory, watcher | about 15 MB private (30 MB working set) | **under 1 MB** |
 | Memory, one bridge (Winamp) | about 28 MB private (60 MB working set) | **about 12 MB** |
 | Total with Winamp running | about 43 MB private (about 90 MB working set) | **about 13 MB** |
-| The file | 26.7 MB, a self-extracting PyInstaller package | **a single small native exe** (exact size on the release page) |
+| The file | 26.7 MB, a self-extracting PyInstaller package | **a single native exe of about 2.4 MB** |
 | Start | unpacks itself into a temp folder every time | **starts at once**, nothing is unpacked |
 | Antivirus | packed Python programs are often flagged | plain native code, **no packer** |
 | Dependencies | Python runtime and about ten packages bundled | **none**: static C runtime, only Windows' own components |

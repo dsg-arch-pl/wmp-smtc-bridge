@@ -2,7 +2,7 @@
 
 The native program (`native/`) is released with tags `v2.*`. Tags `v1.*` belong to the Python line in `legacy-python/`.
 
-1. Set the version in `native/src/common.h` (`kVersion`) and `native/src/app.rc` (the four `2,0,0,N` / `"2.0.0..."` places), and add a section to `CHANGELOG.md`.
+1. Set the version in `native/src/common.h` (`kVersion`) and `native/src/app.rc.in` (the four `2,0,0,N` / `"2.0.0..."` places), and add a section to `CHANGELOG.md`.
 2. Build and test locally on Windows (Visual Studio 2022, workload *Desktop development with C++*):
    ```bat
    native\build.bat

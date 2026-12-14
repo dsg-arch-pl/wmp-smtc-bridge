@@ -5,6 +5,8 @@
 #include <UIAutomation.h>
 #include <oleauto.h>
 
+#include <cwchar>
+
 #include <winrt/base.h>
 
 #include "media.h"
@@ -16,10 +18,14 @@ namespace {
 
 constexpr UINT kWmAppCommand = 0x0319;
 const std::pair<const char*, int> kAppCommands[] = {{"next", 11}, {"previous", 12}, {"play", 14}, {"pause", 14}};
-constexpr double kScanEvery = 3.0;   // seconds between text scans (only without the 'metadata' box and only while the track is unknown)
-constexpr int kScanDepth = 14;       // limits of one scan: WMP's tree can hold thousands of elements and every
-constexpr int kScanNodes = 600;      // UI Automation call is answered by WMP's own UI thread, so a scan must stay short
-constexpr double kScanSeconds = 0.4;
+// Looking for controls (and, in views without the 'metadata' box, for the texts of the window) walks WMP's
+// UI Automation tree. WMP answers every call on its own UI thread, so a walk is limited in elements and time
+// and is repeated only when something is still missing.
+constexpr double kLocateEvery = 3.0;    // seconds between walks while something is missing
+constexpr double kLocateSlow = 15.0;    // ... after three walks that found nothing new
+constexpr int kWalkDepth = 40;
+constexpr int kWalkNodes = 6000;
+constexpr double kWalkSeconds = 1.2;
 
 SelTags ReadSelTags(const std::wstring& path) {
     TrackInfo t = ReadTags(path);
@@ -68,7 +74,6 @@ bool InList(const std::vector<std::wstring>& names, const std::wstring& lowerNam
 }
 
 using Elem = winrt::com_ptr<IUIAutomationElement>;
-using Cond = winrt::com_ptr<IUIAutomationCondition>;
 
 std::wstring TakeBstr(BSTR b) {
     std::wstring s = b ? std::wstring(b, SysStringLen(b)) : std::wstring();
@@ -76,55 +81,77 @@ std::wstring TakeBstr(BSTR b) {
     return s;
 }
 
-// The UI Automation part: one instance lives in the UI thread.
+// The main window of WMP. There can be more than one top-level window of that class (hidden helper
+// windows): the visible one is the player.
+struct WinSearch {
+    HWND visible = nullptr;
+    HWND any = nullptr;
+};
+
+BOOL CALLBACK EnumWmp(HWND h, LPARAM lp) {
+    wchar_t cls[64];
+    if (!GetClassNameW(h, cls, 64) || wcscmp(cls, L"WMPlayerApp") != 0) return TRUE;
+    auto* s = reinterpret_cast<WinSearch*>(lp);
+    if (!s->any) s->any = h;
+    if (!s->visible && IsWindowVisible(h)) s->visible = h;
+    return TRUE;
+}
+
+HWND FindWmpWindow() {
+    WinSearch s;
+    EnumWindows(EnumWmp, reinterpret_cast<LPARAM>(&s));
+    return s.visible ? s.visible : s.any;
+}
+
+struct Budget {
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    int nodes = 0;
+    int maxNodes = kWalkNodes;
+    double maxSeconds = kWalkSeconds;
+    bool Exceeded() const {
+        return nodes >= maxNodes ||
+               std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() > maxSeconds;
+    }
+};
+
+bool IsTextType(CONTROLTYPEID t) {
+    return t == UIA_TextControlTypeId || t == UIA_ListItemControlTypeId || t == UIA_DataItemControlTypeId ||
+           t == UIA_EditControlTypeId || t == UIA_HyperlinkControlTypeId;
+}
+
+// The UI Automation part: one instance lives in the UI thread. Everything is looked up by walking the
+// CONTROL VIEW of the tree (as the Python version did); FindFirst / FindAll work on the raw view, which for
+// WMP's MSAA-based tree is arranged differently (buttons are not direct children of their group there).
 class Uia {
 public:
+    // What to look for in one walk, and what was found.
+    struct Targets {
+        std::vector<std::wstring> seekNames, posNames;  // lower case
+        bool needSeek = false, needPos = false, needMeta = false, needGroup = false;
+        bool collectTexts = false;
+        Elem seek, posbox, meta, group;
+        std::vector<std::wstring> texts;
+        bool Done() const {
+            return !needSeek && !needPos && !needMeta && !needGroup && (!collectTexts || texts.size() >= 80);
+        }
+        bool FoundSomething() const { return seek || posbox || meta || group; }
+    };
+
     bool Init() {
         if (FAILED(CoCreateInstance(__uuidof(CUIAutomation), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(uia_.put()))))
             return false;
-        if (FAILED(uia_->CreateTrueCondition(true_.put()))) return false;
-        if (FAILED(uia_->CreateCacheRequest(cacheName_.put()))) return false;
+        if (FAILED(uia_->CreateCacheRequest(cache_.put()))) return false;
         if (FAILED(uia_->get_ControlViewWalker(walker_.put()))) return false;
-        cacheName_->AddProperty(UIA_NamePropertyId);
-        cacheName_->AddProperty(UIA_ControlTypePropertyId);
-        cacheName_->AddProperty(UIA_ClassNamePropertyId);
+        cache_->AddProperty(UIA_NamePropertyId);
+        cache_->AddProperty(UIA_ControlTypePropertyId);
+        cache_->AddProperty(UIA_ClassNamePropertyId);
         return true;
     }
 
-    Elem Window() {
-        HWND h = FindWindowW(L"WMPlayerApp", nullptr);
-        if (!h) return nullptr;
+    Elem Window(HWND h) {
         Elem e;
-        if (FAILED(uia_->ElementFromHandle(h, e.put()))) return nullptr;
+        if (!h || FAILED(uia_->ElementFromHandle(h, e.put()))) return nullptr;
         return e;
-    }
-
-    Cond TypeAndName(CONTROLTYPEID type, const std::wstring& name) {
-        Cond byType, byName, both;
-        VARIANT vt;
-        VariantInit(&vt);
-        vt.vt = VT_I4;
-        vt.lVal = type;
-        if (FAILED(uia_->CreatePropertyCondition(UIA_ControlTypePropertyId, vt, byType.put()))) return nullptr;
-        VARIANT vn;
-        VariantInit(&vn);
-        vn.vt = VT_BSTR;
-        vn.bstrVal = SysAllocString(name.c_str());
-        HRESULT hr = uia_->CreatePropertyCondition(UIA_NamePropertyId, vn, byName.put());
-        VariantClear(&vn);
-        if (FAILED(hr)) return nullptr;
-        if (FAILED(uia_->CreateAndCondition(byType.get(), byName.get(), both.put()))) return nullptr;
-        return both;
-    }
-
-    Elem Find(const Elem& root, CONTROLTYPEID type, const std::vector<std::wstring>& names) {
-        for (const auto& n : names) {
-            Cond c = TypeAndName(type, n);
-            if (!c) continue;
-            Elem e;
-            if (SUCCEEDED(root->FindFirst(TreeScope_Descendants, c.get(), e.put())) && e) return e;
-        }
-        return nullptr;
     }
 
     // Value of an element with the Value pattern ("" on failure, ok = false).
@@ -140,23 +167,25 @@ public:
         return TakeBstr(b);
     }
 
-    // Texts of the window (playlist items, headings...): a bounded depth-first walk of the control
-    // view, never more than kScanNodes elements / kScanSeconds, so WMP is not slowed down.
-    std::vector<std::wstring> TextsBelow(const Elem& root) {
-        std::vector<std::wstring> out;
-        if (!walker_) return out;
+    // One bounded walk that fills in whatever is still missing (and collects the window texts if asked).
+    void Scan(const Elem& root, Targets& t) {
+        if (!walker_) return;
         Budget budget;
-        budget.start = std::chrono::steady_clock::now();
-        Walk(root, 0, budget, out);
+        ScanWalk(root, 0, budget, t);
+    }
+
+    // Lower-case names of the descendants of a group down to maxDepth levels (the transport buttons).
+    std::vector<std::wstring> ChildNames(const Elem& group, int maxDepth = 2) {
+        std::vector<std::wstring> out;
+        if (walker_) CollectNames(group, 1, maxDepth, out);
         return out;
     }
 
-        // The whole tree as text (for --dump-ui): "[Slider] "Szukaj"  class=..." with indentation.
+    // The whole tree as text (for --dump-ui): "[Slider] "Szukaj"  class=..." with indentation.
     std::wstring Dump(const Elem& root) {
         std::wstring out;
         if (!walker_) return out;
         Budget budget;
-        budget.start = std::chrono::steady_clock::now();
         budget.maxNodes = 5000;
         budget.maxSeconds = 20.0;
         DumpWalk(root, 0, budget, out);
@@ -164,69 +193,65 @@ public:
         return out;
     }
 
-    // Lower-case names of the transport buttons (Play / Pause ...).
-    std::vector<std::wstring> ChildNames(const Elem& group) {
-        std::vector<std::wstring> out;
-        winrt::com_ptr<IUIAutomationElementArray> arr;
-        if (FAILED(group->FindAllBuildCache(TreeScope_Children, true_.get(), cacheName_.get(), arr.put())) || !arr) return out;
-        int n = 0;
-        arr->get_Length(&n);
-        for (int i = 0; i < n; ++i) {
-            Elem e;
-            BSTR b = nullptr;
-            if (SUCCEEDED(arr->GetElement(i, e.put())) && SUCCEEDED(e->get_CachedName(&b))) out.push_back(ToLower(TakeBstr(b)));
-        }
-        return out;
-    }
-
-    Elem FindGroup(const Elem& root, const wchar_t* name) {
-        Cond c = TypeAndName(UIA_GroupControlTypeId, name);
-        if (!c) return nullptr;
-        Elem e;
-        if (SUCCEEDED(root->FindFirst(TreeScope_Descendants, c.get(), e.put())) && e) return e;
-        return nullptr;
-    }
-
 private:
-    struct Budget {
-        std::chrono::steady_clock::time_point start;
-        int nodes = 0;
-        int maxNodes = kScanNodes;
-        double maxSeconds = kScanSeconds;
-        bool Exceeded() const {
-            return nodes >= maxNodes ||
-                   std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() > maxSeconds;
-        }
-    };
-
-    static bool IsTextType(CONTROLTYPEID t) {
-        return t == UIA_TextControlTypeId || t == UIA_ListItemControlTypeId || t == UIA_DataItemControlTypeId ||
-               t == UIA_EditControlTypeId || t == UIA_HyperlinkControlTypeId;
+    static bool Contains(const std::vector<std::wstring>& names, const std::wstring& lower) {
+        for (const auto& n : names)
+            if (n == lower) return true;
+        return false;
     }
 
-    void Walk(const Elem& parent, int depth, Budget& budget, std::vector<std::wstring>& out) {
-        if (depth > kScanDepth || out.size() >= 80 || budget.Exceeded()) return;
+    void ScanWalk(const Elem& parent, int depth, Budget& budget, Targets& t) {
+        if (depth > kWalkDepth || budget.Exceeded() || t.Done()) return;
         Elem child;
-        if (FAILED(walker_->GetFirstChildElementBuildCache(parent.get(), cacheName_.get(), child.put())) || !child) return;
+        if (FAILED(walker_->GetFirstChildElementBuildCache(parent.get(), cache_.get(), child.put())) || !child) return;
         while (child) {
             ++budget.nodes;
             CONTROLTYPEID type = 0;
-            if (SUCCEEDED(child->get_CachedControlType(&type)) && IsTextType(type)) {
-                BSTR b = nullptr;
-                if (SUCCEEDED(child->get_CachedName(&b))) {
-                    std::wstring name = Trim(TakeBstr(b));
-                    if (!name.empty() && name.size() < 200) {
-                        bool dup = false;
-                        for (const auto& x : out) dup = dup || x == name;
-                        if (!dup) out.push_back(name);
-                    }
+            child->get_CachedControlType(&type);
+            BSTR nb = nullptr;
+            std::wstring name;
+            if (SUCCEEDED(child->get_CachedName(&nb))) name = TakeBstr(nb);
+            const std::wstring lname = ToLower(Trim(name));
+
+            if (type == UIA_SliderControlTypeId && t.needSeek && Contains(t.seekNames, lname)) {
+                t.seek = child;
+                t.needSeek = false;
+            } else if (type == UIA_EditControlTypeId && t.needPos && Contains(t.posNames, lname)) {
+                t.posbox = child;
+                t.needPos = false;
+            } else if (type == UIA_EditControlTypeId && t.needMeta && lname == L"metadata") {
+                t.meta = child;
+                t.needMeta = false;
+            } else if (type == UIA_GroupControlTypeId && t.needGroup && lname == L"transportbuttongroup") {
+                t.group = child;
+                t.needGroup = false;
+            }
+            if (t.collectTexts && IsTextType(type) && t.texts.size() < 80) {
+                std::wstring text = Trim(name);
+                if (!text.empty() && text.size() < 200) {
+                    bool dup = false;
+                    for (const auto& x : t.texts) dup = dup || x == text;
+                    if (!dup) t.texts.push_back(text);
                 }
             }
-            if (out.size() >= 80 || budget.Exceeded()) return;
-            Walk(child, depth + 1, budget, out);
-            if (budget.Exceeded()) return;
+            if (t.Done() || budget.Exceeded()) return;
+            ScanWalk(child, depth + 1, budget, t);
+            if (t.Done() || budget.Exceeded()) return;
             Elem next;
-            if (FAILED(walker_->GetNextSiblingElementBuildCache(child.get(), cacheName_.get(), next.put()))) return;
+            if (FAILED(walker_->GetNextSiblingElementBuildCache(child.get(), cache_.get(), next.put()))) return;
+            child = next;
+        }
+    }
+
+    void CollectNames(const Elem& parent, int depth, int maxDepth, std::vector<std::wstring>& out) {
+        Elem child;
+        if (FAILED(walker_->GetFirstChildElementBuildCache(parent.get(), cache_.get(), child.put())) || !child) return;
+        while (child) {
+            BSTR b = nullptr;
+            if (SUCCEEDED(child->get_CachedName(&b))) out.push_back(ToLower(Trim(TakeBstr(b))));
+            if (depth < maxDepth) CollectNames(child, depth + 1, maxDepth, out);
+            Elem next;
+            if (FAILED(walker_->GetNextSiblingElementBuildCache(child.get(), cache_.get(), next.put()))) return;
             child = next;
         }
     }
@@ -246,7 +271,7 @@ private:
     void DumpWalk(const Elem& parent, int depth, Budget& budget, std::wstring& out) {
         if (depth > 40 || budget.Exceeded()) return;
         Elem child;
-        if (FAILED(walker_->GetFirstChildElementBuildCache(parent.get(), cacheName_.get(), child.put())) || !child) return;
+        if (FAILED(walker_->GetFirstChildElementBuildCache(parent.get(), cache_.get(), child.put())) || !child) return;
         while (child) {
             ++budget.nodes;
             CONTROLTYPEID type = 0;
@@ -259,15 +284,14 @@ private:
             DumpWalk(child, depth + 1, budget, out);
             if (budget.Exceeded()) return;
             Elem next;
-            if (FAILED(walker_->GetNextSiblingElementBuildCache(child.get(), cacheName_.get(), next.put()))) return;
+            if (FAILED(walker_->GetNextSiblingElementBuildCache(child.get(), cache_.get(), next.put()))) return;
             child = next;
         }
     }
 
     winrt::com_ptr<IUIAutomation> uia_;
     winrt::com_ptr<IUIAutomationTreeWalker> walker_;
-    Cond true_;
-    winrt::com_ptr<IUIAutomationCacheRequest> cacheName_;
+    winrt::com_ptr<IUIAutomationCacheRequest> cache_;
 };
 
 // Clicks the seek bar at the place that corresponds to `target` seconds (moves the mouse pointer
@@ -331,24 +355,58 @@ void WmpDriver::UiThread() {
         if (!uia.Init()) {
             Log(L"UI Automation is not available.");
         } else {
+            std::vector<std::wstring> seekLower, posLower;
+            for (const auto& n : seekNames_) seekLower.push_back(ToLower(Trim(n)));
+            for (const auto& n : posNames_) posLower.push_back(ToLower(Trim(n)));
+
+            HWND hwnd = nullptr;
             Elem win, seek, posbox, meta, group;
             std::vector<std::wstring> texts;
             std::wstring lastFound;
-            auto lastScan = std::chrono::steady_clock::now() - std::chrono::hours(1);
+            int fruitless = 0;  // walks in a row that found nothing new
+            auto lastWalk = std::chrono::steady_clock::now() - std::chrono::hours(1);
             while (!stop_) {
                 Snapshot st;
                 try {
-                    if (!win) {
-                        win = uia.Window();
-                    } else {
-                        HWND h = FindWindowW(L"WMPlayerApp", nullptr);
-                        if (!h) win = seek = posbox = meta = group = nullptr;
+                    HWND h = FindWmpWindow();
+                    if (h != hwnd) {  // the window changed (or WMP was closed / opened)
+                        hwnd = h;
+                        win = seek = posbox = meta = group = nullptr;
+                        texts.clear();
+                        fruitless = 0;
+                        lastWalk = std::chrono::steady_clock::now() - std::chrono::hours(1);
+                        if (h) {
+                            win = uia.Window(h);
+                            Logf(L"WMP window %p found", static_cast<void*>(h));
+                        }
                     }
                     if (win) {
-                        if (!seek) seek = uia.Find(win, UIA_SliderControlTypeId, seekNames_);
-                        if (!posbox) posbox = uia.Find(win, UIA_EditControlTypeId, posNames_);
-                        if (!meta) meta = uia.Find(win, UIA_EditControlTypeId, {L"metadata"});
-                        if (!group) group = uia.FindGroup(win, L"TransportButtongroup");
+                        // look for what is still missing: one bounded walk of the control view
+                        const bool collect = !meta && wantTexts_;
+                        const bool missing = !seek || !posbox || !meta || !group;
+                        const bool missingCore = !seek || !posbox || !group;
+                        auto now = std::chrono::steady_clock::now();
+                        double since = std::chrono::duration<double>(now - lastWalk).count();
+                        double interval = missingCore ? (fruitless < 3 ? kLocateEvery : kLocateSlow)
+                                                      : (collect ? kLocateEvery : kLocateSlow * 2);
+                        if ((missing || collect) && since > interval) {
+                            lastWalk = now;
+                            Uia::Targets t;
+                            t.seekNames = seekLower;
+                            t.posNames = posLower;
+                            t.needSeek = !seek;
+                            t.needPos = !posbox;
+                            t.needMeta = !meta;
+                            t.needGroup = !group;
+                            t.collectTexts = collect;
+                            uia.Scan(win, t);
+                            if (t.seek) seek = t.seek;
+                            if (t.posbox) posbox = t.posbox;
+                            if (t.meta) meta = t.meta;
+                            if (t.group) group = t.group;
+                            if (collect) texts = t.texts;
+                            fruitless = t.FoundSomething() ? 0 : fruitless + 1;
+                        }
 
                         bool ok = false;
                         if (seek) {
@@ -363,17 +421,7 @@ void WmpDriver::UiThread() {
                             st.metadata = uia.Value(meta, ok);
                             if (!ok) meta = nullptr;
                         }
-                        // views without the 'metadata' box (Now Playing): collect the visible texts so
-                        // the track can still be identified
-                        if (!meta) {
-                            auto now = std::chrono::steady_clock::now();
-                            if (wantTexts_ && std::chrono::duration<double>(now - lastScan).count() > kScanEvery) {
-                                lastScan = now;
-                                texts = uia.TextsBelow(win);
-                            }
-                        } else {
-                            texts.clear();
-                        }
+                        if (meta) texts.clear();
                         st.texts = texts;
                         if (group) {
                             auto names = uia.ChildNames(group);
@@ -387,7 +435,7 @@ void WmpDriver::UiThread() {
                         }
                         {   // what was found, logged whenever it changes (this is what to look at if WMP is not followed)
                             std::wstring found = std::wstring(L"seek slider ") + (seek ? L"yes" : L"NO") + L", position box " +
-                                (posbox ? L"yes" : L"no") + L", metadata box " + (meta ? L"yes" : L"no") +
+                                (posbox ? L"yes" : L"NO") + L", metadata box " + (meta ? L"yes" : L"no") +
                                 L", transport group " + (group ? L"yes" : L"NO") + L", play state " +
                                 (st.playKnown ? (st.playing ? L"playing" : L"paused") : L"unknown");
                             if (found != lastFound) {
@@ -410,6 +458,7 @@ void WmpDriver::UiThread() {
                     }
                 } catch (...) {
                     win = seek = posbox = meta = group = nullptr;
+                    hwnd = nullptr;
                 }
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
@@ -445,7 +494,7 @@ PlayerState WmpDriver::Poll() {
 }
 
 void WmpDriver::Command(const std::string& name) {
-    HWND h = FindWindowW(L"WMPlayerApp", nullptr);
+    HWND h = FindWmpWindow();
     if (!h) return;
     for (const auto& c : kAppCommands)
         if (name == c.first) PostMessageW(h, kWmAppCommand, reinterpret_cast<WPARAM>(h), static_cast<LPARAM>(c.second) << 16);
@@ -461,7 +510,7 @@ bool DumpWmpUi(const std::wstring& path) {
         {
             Uia uia;
             if (uia.Init()) {
-                Elem win = uia.Window();
+                Elem win = uia.Window(FindWmpWindow());
                 if (win) {
                     result.text = uia.Dump(win);
                     result.ok = true;
