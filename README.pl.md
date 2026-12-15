@@ -21,14 +21,14 @@ Stare odtwarzacze nie dają Windowsowi nic albo tylko pustą, automatycznie wyge
 | Pamięć, watcher | ok. 15 MB prywatnej (30 MB working set) | **poniżej 1 MB** |
 | Pamięć, jeden mostek (Winamp) | ok. 28 MB prywatnej (60 MB working set) | **ok. 12 MB** |
 | Razem z działającym Winampem | ok. 43 MB prywatnej (ok. 90 MB working set) | **ok. 13 MB** |
-| Plik | 26,7 MB, samorozpakowująca się paczka PyInstallera | **jeden natywny exe, ok. 2,4 MB** |
+| Plik | 26,7 MB, samorozpakowująca się paczka PyInstallera | **jeden natywny exe, ok. 0,6 MB (590 KB)** |
 | Start | za każdym razem rozpakowuje się do folderu tymczasowego | **startuje od razu**, nic się nie rozpakowuje |
 | Antywirus | spakowane programy Pythona bywają oznaczane | zwykły kod natywny, **bez pakera** |
 | Zależności | środowisko Pythona i ok. dziesięć pakietów w środku | **żadnych**: statyczne środowisko C, tylko własne komponenty Windows |
 | Tagi i okładki | `mutagen` | własne właściwości muzyczne i miniatury Windows: **bez biblioteki tagów** |
 | Sprawdzanie aktualizacji | wymaga `curl.exe` | wbudowane (WinHTTP) |
 
-*Pamięć zmierzono na komputerze autora w Menedżerze zadań (wersja natywna) i narzędziem `tools/measure.py` (Python 1.2.0).*
+*Pamięć zmierzono na komputerze autora w Menedżerze zadań (wersja natywna, build deweloperski: build wydaniowy nie jest większy) i narzędziem `tools/measure.py` (Python 1.2.0).*
 
 Do tego: dokładne przewijanie w Winampie i WACUP, czytnik Windows Media Playera z ściśle ograniczonymi skanami interfejsu, wyrażenia regularne w `config.json` **zgodne z wersją Pythonową**, przetestowany rdzeń (selektor utworu, wzorce tytułów, tabela odtwarzaczy i czytnik JSON mają testy jednostkowe uruchamiane przy każdym pushu) oraz ten sam folder danych i ustawienia co w 1.x, więc po aktualizacji konfiguracja zostaje.
 
@@ -203,7 +203,7 @@ Potrzebujesz Visual Studio 2022 (obciążenie *Programowanie aplikacji klasyczny
 native\build.bat
 ```
 
-albo otwórz folder `native` w Visual Studio (*Plik → Otwórz → Folder*) i zbuduj konfigurację *Release*. Wynik to `native\build\Release\wmp-smtc-bridge.exe` (statyczne środowisko C: nic więcej do kopiowania). Build deweloperski ma przyrostek `-native` w folderze danych, mutexach i skrótach, żeby mógł stać obok zainstalowanego wydania; `-DWMPB_FINAL=ON` go usuwa (robi to workflow wydania).
+albo otwórz folder `native` w Visual Studio (*Plik → Otwórz → Folder*) i zbuduj konfigurację **Release** (wybierz `x64-Release` na liście u góry: domyślnie jest Debug, który daje dużo większy exe). Wynik to `native\build\Release\wmp-smtc-bridge.exe` (statyczne środowisko C: nic więcej do kopiowania). Build deweloperski ma przyrostek `-native` w folderze danych, mutexach i skrótach, żeby mógł stać obok zainstalowanego wydania; `-DWMPB_FINAL=ON` go usuwa (robi to workflow wydania).
 
 `ctest --test-dir native\build -C Release` uruchamia testy jednostkowe rdzenia niezależnego od platformy; budują się i przechodzą także na Linuksie (`cmake -S native -B build && cmake --build build && ctest --test-dir build`). `python tools/measure.py` otwiera małe okno z rozmiarem exe i pamięcią działających procesów. Więcej w [`native/README.md`](native/README.md) i [`RELEASING.md`](RELEASING.md).
 

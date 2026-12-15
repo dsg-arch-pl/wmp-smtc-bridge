@@ -6,7 +6,7 @@ The program is rewritten natively: plain C++ on the Windows API (C++/WinRT for S
 
 ### Why
 - **Memory:** watcher under 1 MB, a Winamp bridge about 12 MB (Python 1.2.0: about 15 MB and 28 MB private memory).
-- **One native exe of about 2.4 MB** instead of a 26.7 MB self-extracting PyInstaller package: starts at once, nothing is unpacked, no packer for antivirus programs to flag, no runtime or packages bundled.
+- **One native exe of about 0.6 MB (590 KB)** instead of a 26.7 MB self-extracting PyInstaller package: starts at once, nothing is unpacked, no packer for antivirus programs to flag, no runtime or packages bundled.
 - Tags and cover art come from Windows itself (no tag library), the update check uses WinHTTP.
 
 ### Same as 1.3

@@ -18,7 +18,7 @@ reaches the same feature set.
 
 Either run `native\build.bat` from an *x64 Native Tools Command Prompt for VS 2022*,
 or open the `native` folder in Visual Studio (*File > Open > Folder*) and build the
-`wmp-smtc-bridge` target in the *Release* configuration. The result is
+`wmp-smtc-bridge` target in the **Release** configuration (list at the top: `x64-Release`; the default is Debug and gives an exe about four times larger). The result is
 `native\build\Release\wmp-smtc-bridge.exe` (a static C runtime: nothing else to copy).
 
 Check it:

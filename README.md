@@ -21,14 +21,14 @@ Old players give Windows nothing, or an empty auto-generated media session (it e
 | Memory, watcher | about 15 MB private (30 MB working set) | **under 1 MB** |
 | Memory, one bridge (Winamp) | about 28 MB private (60 MB working set) | **about 12 MB** |
 | Total with Winamp running | about 43 MB private (about 90 MB working set) | **about 13 MB** |
-| The file | 26.7 MB, a self-extracting PyInstaller package | **a single native exe of about 2.4 MB** |
+| The file | 26.7 MB, a self-extracting PyInstaller package | **a single native exe of about 0.6 MB (590 KB)** |
 | Start | unpacks itself into a temp folder every time | **starts at once**, nothing is unpacked |
 | Antivirus | packed Python programs are often flagged | plain native code, **no packer** |
 | Dependencies | Python runtime and about ten packages bundled | **none**: static C runtime, only Windows' own components |
 | Tags and cover art | `mutagen` | Windows' own music properties and thumbnails: **no tag library** |
 | Update check | needs `curl.exe` | built in (WinHTTP) |
 
-*Memory numbers were measured on the author's PC with Task Manager (native) and `tools/measure.py` (Python 1.2.0).*
+*Memory numbers were measured on the author's PC with Task Manager (native, a development build: the release build is not larger) and `tools/measure.py` (Python 1.2.0).*
 
 More that comes with it: exact seeking in Winamp and WACUP, a Windows Media Player reader with strictly bounded UI scans, regular expressions in `config.json` that are **compatible with the Python version's**, a tested core (the track selector, title patterns, player table and JSON reader have unit tests that run on every push), and the same data folder and settings as 1.x, so upgrading keeps your configuration.
 
@@ -203,7 +203,7 @@ You need Visual Studio 2022 (workload *Desktop development with C++*) and CMake 
 native\build.bat
 ```
 
-or open the `native` folder in Visual Studio (*File → Open → Folder*) and build *Release*. The result is `native\build\Release\wmp-smtc-bridge.exe` (a static C runtime: nothing else to copy). A development build carries the suffix `-native` on its data folder, mutexes and shortcuts so it can sit next to an installed release; `-DWMPB_FINAL=ON` drops it (the release workflow does that).
+or open the `native` folder in Visual Studio (*File → Open → Folder*) and build the **Release** configuration (choose `x64-Release` in the list at the top: the default is Debug, which gives a much larger exe). The result is `native\build\Release\wmp-smtc-bridge.exe` (a static C runtime: nothing else to copy). A development build carries the suffix `-native` on its data folder, mutexes and shortcuts so it can sit next to an installed release; `-DWMPB_FINAL=ON` drops it (the release workflow does that).
 
 `ctest --test-dir native\build -C Release` runs the unit tests of the platform-independent core; they also build and run on Linux (`cmake -S native -B build && cmake --build build && ctest --test-dir build`). `python tools/measure.py` opens a small window with the exe size and the memory of the running processes. More in [`native/README.md`](native/README.md) and [`RELEASING.md`](RELEASING.md).
 
